@@ -19,6 +19,7 @@ import {
   UnknownAudioChannelError
 } from "./channelVolumeService.ts";
 import type { DictationMuteService } from "./dictationMuteService.ts";
+import type { QwenGuard } from "./qwenGuard.ts";
 import type { Updater } from "./updater.ts";
 import type { PhotoshopUxpLink } from "../context/photoshopUxpLink.ts";
 
@@ -36,6 +37,7 @@ export class ControlServer {
   private readonly channelVolumes: ChannelVolumeService;
   private readonly dictationMute: DictationMuteService;
   private readonly photoshop: PhotoshopUxpLink;
+  private readonly qwenGuard: QwenGuard;
   private readonly logger: Logger;
   private app?: { stop: () => unknown };
 
@@ -46,10 +48,12 @@ export class ControlServer {
     channelVolumes: ChannelVolumeService,
     dictationMute: DictationMuteService,
     photoshop: PhotoshopUxpLink,
+    qwenGuard: QwenGuard,
     logger: Logger
   ) {
     this.config = config;
     this.photoshop = photoshop;
+    this.qwenGuard = qwenGuard;
     this.updater = updater;
     this.audioModes = audioModes;
     this.channelVolumes = channelVolumes;
@@ -116,6 +120,7 @@ export class ControlServer {
           })
         }
       )
+      .get("/qwen/load-permission", () => this.qwenGuard.loadPermission())
       .get("/dictation-mute", () => this.dictationMute.getStatus())
       .post(
         "/dictation-mute",

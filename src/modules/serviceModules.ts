@@ -8,6 +8,7 @@ import { ControlServer } from "../service/controlServer.ts";
 import { PanelContextServer } from "../context/panelContextServer.ts";
 import { PhotoshopUxpLink } from "../context/photoshopUxpLink.ts";
 import { DictationMuteService } from "../service/dictationMuteService.ts";
+import { QwenGuard } from "../service/qwenGuard.ts";
 import { TrayApplication } from "../service/trayApplication.ts";
 import { Updater } from "../service/updater.ts";
 import { XsOverlayRecoveryService } from "../service/xsOverlayRecoveryService.ts";
@@ -55,6 +56,7 @@ export function createServiceModules(
   // Shared: the control server hosts the plugin's socket, the panel context
   // server reads and writes the brush through it.
   const photoshopUxp = new PhotoshopUxpLink(logger);
+  const qwenGuard = new QwenGuard(logger);
   const controlServer = new ControlServer(
     config.control,
     updater,
@@ -62,6 +64,7 @@ export function createServiceModules(
     channelVolumeService,
     dictationMuteService,
     photoshopUxp,
+    qwenGuard,
     logger
   );
   const panelContextServer = new PanelContextServer(config.panelContext, logger, photoshopUxp);
@@ -74,6 +77,7 @@ export function createServiceModules(
   );
 
   return [
+    serviceModule("qwen-guard", qwenGuard),
     serviceModule("updater", updater),
     serviceModule("channel-volume", channelVolumeService),
     serviceModule("matrix-slot-recovery", matrixSlotRecovery),

@@ -65,6 +65,19 @@ is reset. Configure this under `xsOverlayRecovery` in `%APPDATA%\RaphiiWinUtils\
 If Steam is installed somewhere other than the default location, set `xsOverlayRecovery.steamPath`
 to its `steam.exe` path.
 
+## Qwen VR Guard
+
+The local Qwen model (`%USERPROFILE%\qwen4-local`, served by llama-swap on port 9292) may only be
+loaded while neither VRChat nor SteamVR is running. `scripts\start-model.ps1` in that folder runs for
+every load and asks `GET /qwen/load-permission` first. It refuses the load unless the answer is
+`"allowed": true`, so Qwen also cannot load while RaphiiWinUtils is stopped or the process check fails.
+
+Every 2 seconds the service also stops any program that runs from `qwen4-local\bin\llama.cpp` while
+VRChat or SteamVR is running. That unloads a model that was loaded before VR started.
+
+Idle unload (`ttl` in `config.yaml`) and the free-VRAM minimum (`minFreeMiB` in `settings.json`) belong
+to the `qwen4-local` folder. Models loaded by other programs, such as LM Studio, are not covered.
+
 Runtime wiring is split by feature under `src/modules`, with feature-specific code under folders like `src/service`, `src/clipboard`, `src/audio`, and `src/matrix`.
 
 No secrets or machine-specific runtime config are stored in this repo. On first run the service creates:
@@ -167,6 +180,7 @@ GET  http://127.0.0.1:17642/audio/modes
 POST http://127.0.0.1:17642/audio/modes/:id
 GET  http://127.0.0.1:17642/audio/volumes
 POST http://127.0.0.1:17642/audio/volumes/:name
+GET  http://127.0.0.1:17642/qwen/load-permission
 GET  http://127.0.0.1:17642/dictation-mute
 POST http://127.0.0.1:17642/dictation-mute                      { "enabled": true }
 GET  http://127.0.0.1:17642/api/wallpaper/monitors
