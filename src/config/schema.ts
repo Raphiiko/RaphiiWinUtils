@@ -7,7 +7,6 @@ export interface AppConfig {
   mqtt: MqttConfig;
   clipboard: ClipboardAutomationConfig;
   dictationMute: DictationMuteConfig;
-  xsOverlayRecovery: XsOverlayRecoveryConfig;
   vrChatRecovery: VrChatRecoveryConfig;
   vrStackStartup: VrStackStartupConfig;
   hardRecovery: HardRecoveryConfig;
@@ -123,18 +122,6 @@ export interface DiscordVoiceConfig {
   clientId: string;
   /** Discord application secret. Keep this only in the local runtime config. */
   clientSecret: string;
-}
-
-export interface XsOverlayRecoveryConfig {
-  enabled: boolean;
-  pollMs: number;
-  missingConfirmationMs: number;
-  launchGraceMs: number;
-  retryDelaysMs: number[];
-  maxLaunchAttempts: number;
-  healthyResetMs: number;
-  steamPath: string;
-  steamAppId: string;
 }
 
 export interface VrChatRecoveryConfig {
@@ -372,17 +359,6 @@ export const defaultConfig: AppConfig = {
       clientId: "",
       clientSecret: ""
     }
-  },
-  xsOverlayRecovery: {
-    enabled: true,
-    pollMs: 2000,
-    missingConfirmationMs: 3000,
-    launchGraceMs: 20000,
-    retryDelaysMs: [3000, 15000, 60000, 300000],
-    maxLaunchAttempts: 5,
-    healthyResetMs: 60000,
-    steamPath: "C:\\Program Files (x86)\\Steam\\steam.exe",
-    steamAppId: "1173510"
   },
   vrChatRecovery: {
     enabled: true,

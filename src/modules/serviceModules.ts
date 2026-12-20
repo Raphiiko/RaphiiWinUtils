@@ -11,7 +11,6 @@ import { DictationMuteService } from "../service/dictationMuteService.ts";
 import { QwenGuard } from "../service/qwenGuard.ts";
 import { TrayApplication } from "../service/trayApplication.ts";
 import { Updater } from "../service/updater.ts";
-import { XsOverlayRecoveryService } from "../service/xsOverlayRecoveryService.ts";
 import { VrChatRecoveryService } from "../service/vrChatRecoveryService.ts";
 import { Logger } from "../system/logger.ts";
 import type { Notifier } from "../system/notify.ts";
@@ -70,11 +69,6 @@ export function createServiceModules(
   const panelContextServer = new PanelContextServer(config.panelContext, logger, photoshopUxp);
   const trayApplication = new TrayApplication(config.control, logger, onQuit);
   const clipboardAutomationService = new ClipboardAutomationService(config.clipboard, logger);
-  const xsOverlayRecoveryService = new XsOverlayRecoveryService(
-    config.xsOverlayRecovery,
-    notifier,
-    logger
-  );
 
   return [
     serviceModule("qwen-guard", qwenGuard),
@@ -96,7 +90,6 @@ export function createServiceModules(
     serviceModule("tray", trayApplication),
     serviceModule("clipboard-automations", clipboardAutomationService),
     serviceModule("dictation-mute", dictationMuteService),
-    serviceModule("xsoverlay-recovery", xsOverlayRecoveryService),
     serviceModule("panel-context", panelContextServer)
   ];
 }

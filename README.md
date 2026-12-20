@@ -51,20 +51,6 @@ service stops or you unmute Discord yourself.
 Discord allows one RPC voice-settings controller at a time, so this can conflict with other tools
 that set voice settings over RPC.
 
-## XSOverlay Crash Recovery
-
-When SteamVR's `vrmonitor.exe` is running, the service watches for the primary `XSOverlay.exe`
-process. Recovery is armed only after XSOverlay has been observed running in the current SteamVR
-session. If it later disappears, the service confirms the absence and asks Steam to relaunch app
-`1173510`. It never launches XSOverlay after SteamVR has stopped or if XSOverlay was already absent
-when the service began observing the session.
-
-The default retry budget is five Steam launch attempts, with a 20-second launch grace period and
-increasing retry delays. A successful run must remain alive for 60 seconds before the retry budget
-is reset. Configure this under `xsOverlayRecovery` in `%APPDATA%\RaphiiWinUtils\config.json`.
-If Steam is installed somewhere other than the default location, set `xsOverlayRecovery.steamPath`
-to its `steam.exe` path.
-
 ## Qwen VR Guard
 
 The local Qwen model (`%USERPROFILE%\qwen4-local`, served by llama-swap on port 9292) may only be

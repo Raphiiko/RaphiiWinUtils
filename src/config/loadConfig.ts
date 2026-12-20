@@ -52,7 +52,6 @@ function mergeConfig(base: AppConfig, override: Partial<AppConfig>): AppConfig {
       ...override.dictationMute,
       discord: { ...base.dictationMute.discord, ...override.dictationMute?.discord }
     },
-    xsOverlayRecovery: { ...base.xsOverlayRecovery, ...override.xsOverlayRecovery },
     vrChatRecovery: { ...base.vrChatRecovery, ...override.vrChatRecovery },
     vrStackStartup: {
       ...base.vrStackStartup,
