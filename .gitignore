@@ -13,3 +13,4 @@ opencode.json
 .codex/
 .worktrees/
 .uxprc
+target/

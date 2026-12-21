@@ -1,0 +1,107 @@
+use std::{ffi::OsStr, path::Path, process::Stdio, time::Duration};
+
+use anyhow::{Context, Result, bail};
+use tokio::process::Command;
+
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const DETACHED_PROCESS: u32 = 0x0000_0008;
+
+pub struct CommandResult {
+    pub code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Runs a hidden command to completion. Kills it and fails when `timeout` passes.
+pub async fn run<S: AsRef<OsStr>>(
+    program: &str,
+    args: &[S],
+    cwd: Option<&Path>,
+    timeout: Duration,
+) -> Result<CommandResult> {
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW)
+        .kill_on_drop(true);
+    if let Some(cwd) = cwd {
+        command.current_dir(cwd);
+    }
+    let output = tokio::time::timeout(timeout, command.output())
+        .await
+        .with_context(|| format!("Command timed out: {program}"))?
+        .with_context(|| format!("Could not start {program}"))?;
+    Ok(CommandResult {
+        code: output.status.code(),
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    })
+}
+
+/// Like [`run`], but a non-zero exit code is an error that carries the output.
+pub async fn run_ok<S: AsRef<OsStr>>(
+    program: &str,
+    args: &[S],
+    cwd: Option<&Path>,
+    timeout: Duration,
+) -> Result<CommandResult> {
+    let result = run(program, args, cwd, timeout).await?;
+    if result.code != Some(0) {
+        bail!(
+            "{program} failed with code {:?}\n{}\n{}",
+            result.code,
+            result.stdout.trim(),
+            result.stderr.trim()
+        );
+    }
+    Ok(result)
+}
+
+/// Starts a program that outlives this one, without waiting for it.
+pub fn launch_detached<S: AsRef<OsStr>>(program: &str, args: &[S]) -> Result<()> {
+    std::os::windows::process::CommandExt::creation_flags(
+        &mut std::process::Command::new(program),
+        DETACHED_PROCESS,
+    )
+    .args(args)
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .spawn()
+    .with_context(|| format!("Could not start {program}"))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LIMIT: Duration = Duration::from_secs(10);
+
+    #[tokio::test]
+    async fn reports_output_and_exit_codes() {
+        let result = run("cmd.exe", &["/c", "echo hi& exit 3"], None, LIMIT)
+            .await
+            .unwrap();
+        assert_eq!((result.stdout.trim(), result.code), ("hi", Some(3)));
+        assert!(
+            run_ok("cmd.exe", &["/c", "exit 3"], None, LIMIT)
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn times_out() {
+        let slow = run(
+            "ping.exe",
+            &["-n", "20", "127.0.0.1"],
+            None,
+            Duration::from_millis(100),
+        );
+        assert!(slow.await.is_err());
+    }
+}
