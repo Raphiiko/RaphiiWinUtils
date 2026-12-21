@@ -4,6 +4,7 @@ use anyhow::{Context, Result, bail};
 use tokio::process::Command;
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const IDLE_PRIORITY_CLASS: u32 = 0x40;
 
 pub struct CommandResult {
     pub code: Option<i32>,
@@ -18,13 +19,23 @@ pub async fn run<S: AsRef<OsStr>>(
     cwd: Option<&Path>,
     timeout: Duration,
 ) -> Result<CommandResult> {
+    run_with(program, args, cwd, timeout, CREATE_NO_WINDOW).await
+}
+
+async fn run_with<S: AsRef<OsStr>>(
+    program: &str,
+    args: &[S],
+    cwd: Option<&Path>,
+    timeout: Duration,
+    flags: u32,
+) -> Result<CommandResult> {
     let mut command = Command::new(program);
     command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
+        .creation_flags(flags)
         .kill_on_drop(true);
     if let Some(cwd) = cwd {
         command.current_dir(cwd);
@@ -47,7 +58,21 @@ pub async fn run_ok<S: AsRef<OsStr>>(
     cwd: Option<&Path>,
     timeout: Duration,
 ) -> Result<CommandResult> {
-    let result = run(program, args, cwd, timeout).await?;
+    succeeded(program, run(program, args, cwd, timeout).await?)
+}
+
+/// Like [`run_ok`], but the command and what it starts only get processor time nobody else wants.
+pub async fn run_idle<S: AsRef<OsStr>>(
+    program: &str,
+    args: &[S],
+    cwd: Option<&Path>,
+    timeout: Duration,
+) -> Result<CommandResult> {
+    let flags = CREATE_NO_WINDOW | IDLE_PRIORITY_CLASS;
+    succeeded(program, run_with(program, args, cwd, timeout, flags).await?)
+}
+
+fn succeeded(program: &str, result: CommandResult) -> Result<CommandResult> {
     if result.code != Some(0) {
         bail!(
             "{program} failed with code {:?}\n{}\n{}",
@@ -92,6 +117,13 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn an_idle_command_passes_its_priority_on() {
+        let script = "powershell -NoProfile (Get-Process -Id $PID).PriorityClass";
+        let result = run_idle("cmd.exe", &["/c", script], None, LIMIT).await;
+        assert_eq!(result.unwrap().stdout.trim(), "Idle");
     }
 
     #[tokio::test]

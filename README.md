@@ -3,7 +3,7 @@
 Personal Windows glue service for local audio/control/clipboard workflows.
 
 The first workflow mirrors Windows endpoint volume/mute state from renamed VBMatrix playback devices into VB-Audio Matrix Coconut preset patch gain/mute values.
-Volume/mute changes are event-driven through the `AudioEndpointWatcher` helper; `audio.endpointResyncMs` controls only the slow fallback endpoint rediscovery snapshot.
+Volume/mute changes are event-driven; `audio.endpointResyncMs` controls only the slow fallback endpoint rediscovery snapshot.
 
 The clipboard workflow listens for text clipboard changes and rewrites social links to embed-friendly alternate frontends:
 
@@ -44,7 +44,7 @@ the prompt Discord shows. The refresh token is stored in
 `%APPDATA%\RaphiiWinUtils\discord-tokens.json` and renewed on every connect. A dismissed prompt is
 not repeated for five minutes.
 
-The Audio view header carries the on/off toggle, which survives a service restart.
+The Audio view of the tray popup carries the on/off toggle, which survives a service restart.
 A dictation can run for any length. If a stop event is ever missed, the mute stays on until the
 service stops or you unmute Discord yourself.
 
@@ -64,64 +64,63 @@ VRChat or SteamVR is running. That unloads a model that was loaded before VR sta
 Idle unload (`ttl` in `config.yaml`) and the free-VRAM minimum (`minFreeMiB` in `settings.json`) belong
 to the `qwen4-local` folder. Models loaded by other programs, such as LM Studio, are not covered.
 
-Runtime wiring is split by feature under `src/modules`, with feature-specific code under folders like `src/service`, `src/clipboard`, `src/audio`, and `src/matrix`.
+## Layout
 
-No secrets or machine-specific runtime config are stored in this repo. On first run the service creates:
+Two Rust programs run on this PC:
 
-```text
-%APPDATA%\RaphiiWinUtils\config.json
-```
+- `crates/rwu` is the service, `RaphiiWinUtils.exe`. `src/service.rs` starts and stops every part.
+- `crates/tray` is `RaphiiWinUtilsTray.exe`: the taskbar strip, the tray icon and the popup. The popup
+  is written in TSX under `ui/` and runs on [NSH](https://nsh.dev/). The service starts this program
+  and restarts it when it crashes. It uses the local control API like any other client.
+
+`crates/rwu/assets/default-config.json` holds every setting with its default.
+
+No secrets or machine-specific runtime config are stored in this repo. Values in
+`%APPDATA%\RaphiiWinUtils\config.json` override the defaults, so that file only needs what differs.
 
 ## Development
 
 ```powershell
-fnm use
-npm install
-npm run build:all
-npm run dev
+cargo test
+cargo clippy --all-targets
 ```
+
+`cargo test` replaces Windows audio, Matrix, the MQTT broker and Discord with fakes, so it is safe while
+the installed service runs. The tests marked `ignored` touch the real PC. Run those by name.
 
 ## Install Locally
 
 ```powershell
-npm run install:local
+cargo run -p rwu -- install
 ```
 
-The install command builds the app into:
-
-```text
-C:\Tools\RaphiiWinUtils
-```
+This builds the checkout and replaces the installation in `C:\Tools\RaphiiWinUtils`.
 
 It also:
 
-- registers a hidden logon scheduled task that launches the app with Node 26
+- registers a hidden logon scheduled task that starts the app, and starts it again within a minute when it died
 - registers the Windows notification identity
 - installs a local `pre-push` Git hook that starts a background watcher; Git has no native `post-push` hook, so the watcher waits for `git push` to exit before asking the running app to check for updates
 
-Use `install:local` for the first installation or deliberate temporary testing only. Normal deployment is:
+Use `install` for the first installation or deliberate temporary testing only. Normal deployment is:
 
 1. Commit and push `main`.
 2. Let the pre-push watcher request one update check.
 3. Wait for `Update handoff complete` in `%APPDATA%\RaphiiWinUtils\logs\update-YYYY-MM-DD.log`.
 
-Do not manually copy files or run `install:local` while that handoff is still running. The updater may spend
-several minutes building before it stops the installed process, copies the build, writes the deployed revision,
+Do not manually copy files or run `install` while that handoff is still running. The updater builds at
+idle priority, so that can take many minutes while the PC is busy, before it stops the installed process, copies the build, writes the deployed revision,
 and starts the replacement.
 
-## Dashboard
+## Tray
 
-Open <http://127.0.0.1:17642/> for the local dashboard — a dark "ambient ops" panel sized for both
-desktop and VR overlay use (large touch targets throughout). It has three views:
-
-- **Home** (default): clock, service status, and tool tiles.
-- **Audio**: one-tap output routing between the configured audio modes (active mode highlighted),
-  and per-channel volume with −/+ steppers and a full-width tap-or-drag level track.
-- **Wallpapers**: the wallpaper manager below.
+Click the strip on the taskbar or the tray icon to open the popup: a home page, the audio modes, mics,
+volumes and app routing, and the wallpaper manager below. **Exit** in the tray menu keeps the service
+closed until the next boot. The Start menu shortcut starts it again.
 
 ## Wallpaper Manager
 
-Open <http://127.0.0.1:17642/#wallpapers> for the wallpaper view of the dashboard. It renders the real monitor layout (positions and
+The wallpaper view of the popup renders the real monitor layout (positions and
 native resolutions straight from the shell's `IDesktopWallpaper`), lets you pick a library image per
 monitor, crop it in that monitor's aspect ratio, and apply.
 
@@ -138,28 +137,26 @@ Files live outside the repo:
 %APPDATA%\RaphiiWinUtils\wallpapers\current.json
 ```
 
-Every successful apply records what landed in `current.json`, and the dashboard opens on it — a refresh
+Every successful apply records what landed in `current.json`, and the popup opens on it. It
 shows the configuration that is actually on the desktop, crops included, without needing a saved
 preset. Only monitors whose apply succeeded are recorded, and assignments whose monitor or image has
 since disappeared are dropped on load rather than shown as set.
 
-Windows-native work lives in the `WallpaperHelper` C# helper (`npm run build:helper:wallpaper`).
 A preset stores monitor device paths; assignments for monitors that are not currently connected are
 reported and skipped rather than failing the apply.
 
 Each monitor is listed with its EDID name and connector (from `QueryDisplayConfig`), because several
 identical panels legitimately report the same name. A daisy-chained monitor can show up as a second
-fully active display with its own desktop area — Windows reports it as real, so it cannot be detected
+fully active display with its own desktop area. Windows reports it as real, so it cannot be detected
 and dropped. Use **Hide** on that row instead; the choice persists in
 `%APPDATA%\RaphiiWinUtils\wallpapers\hidden-monitors.json` and hidden monitors are skipped on apply
 even if an old preset still targets them.
 
 ## Local Control API
 
-The app exposes a localhost-only Elysia API:
+The app exposes a localhost-only API:
 
 ```text
-GET  http://127.0.0.1:17642/               dashboard UI
 GET  http://127.0.0.1:17642/health
 POST http://127.0.0.1:17642/update/check
 GET  http://127.0.0.1:17642/audio/modes
@@ -199,14 +196,14 @@ This is a separate listener from the control API on purpose. The control API has
 The socket sends a snapshot on connect and on every change:
 
 ```json
-{ "type": "context", "app": "photoshop", "title": "kipfel.psd", "photoshop": null }
+{ "type": "context", "app": "blender", "title": "kipfel.blend", "photoshop": null }
 ```
 
 `app` is `null` whenever the foreground application is not in `panelContext.apps`, so the panel shows
 no card. It accepts one message shape back:
 
 ```json
-{ "type": "command", "app": "photoshop", "command": "mirror" }
+{ "type": "command", "app": "blender", "command": "save" }
 ```
 
 Commands are dropped, with a warning, when the named app no longer holds the foreground. A keystroke
@@ -219,76 +216,6 @@ Configure it under `panelContext` in `%APPDATA%\RaphiiWinUtils\config.json`:
   adding an application is the whole opt-in.
 - `hotkeys` is keyed `"<appId>.<command>"` and holds a key combination to send to the focused window,
   e.g. `"ctrl+shift+m"`.
-- `actions` is keyed the same way and holds `"<ActionSet>/<Action>"`, a saved Photoshop Action played
-  through the automation interface. It takes precedence over a hotkey.
-
-## Photoshop
-
-Brush size and angle go through the `PhotoshopBridge` helper, which drives the `Photoshop.Application`
-COM interface. Photoshop exposes no direct COM property for either, so the helper reads them with
-Action Manager inside `DoJavaScript` and writes them with a `set` against the brush class.
-
-Two things about that interface decide the design:
-
-- **`DoJavaScript` costs about 200ms per call whatever it contains.** Measured on Photoshop 27.10:
-  203ms for `"x";`, 244ms for the brush read, 480ms for the write, against 1.7ms for a direct COM
-  property. So the helper answers one command at a time and the controller coalesces: at most one
-  call in flight, and a drag's newest value replaces any waiting one. Never queue these.
-- **A partial `set` resets the fields it omits.** Writing only the angle drops the diameter to its
-  25px default. Both values are therefore always written together, and the helper refuses a set that
-  carries only one.
-
-Reads happen when Photoshop takes focus, and never on a timer: the script runs on Photoshop's own UI
-thread, so polling would hitch the canvas every few seconds while painting.
-
-The helper sets `DisplayDialogs = psDisplayNoDialogs` on connect. Without it a failing call puts a
-modal error box on Photoshop and blocks it until somebody clicks OK, so one bad Action name from the
-panel would freeze the application.
-
-It never starts Photoshop. The panel asking for a brush value must not launch a 2GB application, so
-the helper reports `unavailable` unless `Photoshop.exe` is already running.
-
-### Toggle Symmetry Off/Last
-
-This one is not solved. It is not a menu item — walking Photoshop's own `menuBarInfo` tree finds no
-symmetry entry — which is why it never appears in the shortcut editor's menu list and cannot be
-bound. It is not a scriptable property either: `paintSymmetry`, `symmetry`, `symmetryPath` and
-`paintSymmetryPath` all fail against both the document and the application descriptor, and neither
-descriptor carries a symmetry key.
-
-Photoshop's UI has no toggle either — the butterfly menu lists "Off" and "Last Used" as separate
-commands — so a recorded Action can only ever be one half of it. The toggle is therefore built here,
-from two Actions plus a state read:
-
-```json
-"actions": {
-  "photoshop.mirror.on":  "Kipfel/Symmetry Last",
-  "photoshop.mirror.off": "Kipfel/Symmetry Off"
-}
-```
-
-A command with both `.on` and `.off` keys alternates between them. Recording two Actions with those
-names in a set called `Kipfel` is the whole setup; the recorded steps come out as **Set Symmetry
-Path** and **Clear Symmetry Path**, and both replay correctly.
-
-**The state is not readable, so the service tracks it.** Symmetry appears in no descriptor — not the
-document, not the application, not the path items — and playing either Action changes nothing
-observable except the Edit menu's undo label. Checked directly: snapshotting all 62 document keys,
-all 122 application keys, and 64 path-item keys across a play shows no difference. `targetPathIndex`
-looked promising and is not it; it stays `-1` either way.
-
-So the flag starts at off, on the basis that symmetry is per-document and off when a document opens,
-and flips on every press. The consequence is worth knowing: changing symmetry from Photoshop's own
-butterfly menu puts the service out of phase, and the next panel press then does nothing visible. A
-second press fixes it, and both Actions are idempotent, so nothing worse happens.
-
-A UXP plugin calling `require("photoshop").action.batchPlay(...)` would not fix the state problem
-either, but it would cut the brush latency to single-digit milliseconds.
-
-The foreground itself comes from the `ForegroundWatcher` helperThe foreground itself comes from the `ForegroundWatcher` helper, which owns a WinEvent hook for both
-foreground and title changes, plus a slow fallback poll. It also sends the keystrokes, through
-`SendInput`, because it already runs a message loop and knows what has focus.
-
 ## Home Assistant VR Recovery
 
 When MQTT is enabled, the discovered **Shirakami** device exposes two mutually exclusive buttons:

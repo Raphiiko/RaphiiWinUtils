@@ -15,11 +15,12 @@ For a normal change:
 4. Confirm `C:\Tools\RaphiiWinUtils\.deployed-revision` matches `origin/main` and the scheduled task is
    running before declaring deployment successful or failed.
 
-The updater builds before stopping the running process, so several quiet minutes are not a failure.
+The updater builds at idle priority before it stops the running process, so many quiet minutes are not a
+failure.
 Treat the update as failed only when the updater logs an error, exceeds its configured command timeout,
 or finishes without deploying the pushed revision.
 
-Use `npm run install:local` only for initial installation or when the user explicitly wants temporary
+Use `cargo run -p rwu -- install` only for initial installation or when the user explicitly wants temporary
 dirty-tree testing. A temporary local test must not be mistaken for the final deployment: after the
 change is pushed, restore the normal installed task and let the Git updater deploy the committed
 revision. Never introduce a persistent local-deployment pin.

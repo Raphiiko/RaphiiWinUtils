@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::{
     config::{AppConfig, ControlConfig, UpdaterConfig},
     logger::Logger,
-    process::{CommandResult, run_ok},
+    process::{CommandResult, run_idle, run_ok},
 };
 
 pub const SERVICE_EXE: &str = "RaphiiWinUtils.exe";
@@ -22,7 +22,7 @@ pub const DEPLOYED_REVISION: &str = ".deployed-revision";
 /// Holds the revision whose swap failed, until an update succeeds.
 pub const UPDATE_FAILED: &str = ".update-failed";
 
-const BUILD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
+const BUILD_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 const VR_CLEANUP_TASK: &str = "RaphiiWinUtils VR Cleanup";
 const HOOK_BEGIN: &str = "# BEGIN RaphiiWinUtils update check";
@@ -110,7 +110,8 @@ pub async fn build(checkout: &Path) -> Result<PathBuf> {
         .find(|cargo| cargo.is_file())
         .context("cargo.exe was not found")?;
     let target = checkout.join("target");
-    run_ok(
+    // The user may be in VR while an update builds.
+    run_idle(
         &cargo.to_string_lossy(),
         &[
             "build".as_ref(),
