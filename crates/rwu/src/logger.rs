@@ -7,7 +7,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use time::{OffsetDateTime, macros::format_description};
 
 const MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
@@ -103,11 +103,9 @@ impl Sink {
 
 /// Current UTC time as RFC 3339 with milliseconds, like JavaScript's `toISOString`.
 pub fn now_iso() -> String {
-    let now = OffsetDateTime::now_utc();
-    now.replace_millisecond(now.millisecond())
-        .ok()
-        .and_then(|now| now.format(&Rfc3339).ok())
-        .unwrap_or_default()
+    let format =
+        format_description!("[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z");
+    OffsetDateTime::now_utc().format(format).unwrap_or_default()
 }
 
 /// Local date as `YYYY-MM-DD`.

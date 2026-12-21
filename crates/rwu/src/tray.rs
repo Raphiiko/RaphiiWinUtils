@@ -24,7 +24,7 @@ use windows::Win32::{
     },
 };
 
-use crate::{config::ControlConfig, install::TRAY_EXE, logger::Logger, process::CREATE_NO_WINDOW};
+use crate::{config::ControlConfig, logger::Logger, process::CREATE_NO_WINDOW};
 
 const RESTART_DELAY: Duration = Duration::from_secs(1);
 /// The tray exits with this code when the user chose Exit in its menu.
@@ -36,14 +36,11 @@ pub type OnQuit = Arc<dyn Fn() + Send + Sync>;
 pub struct TraySupervisor(Option<JoinHandle<()>>);
 
 impl TraySupervisor {
-    pub fn start(config: ControlConfig, on_quit: OnQuit, log: &Logger) -> Self {
+    pub fn start(exe: PathBuf, config: ControlConfig, on_quit: OnQuit, log: &Logger) -> Self {
         let log = log.child("tray");
         if !config.enabled {
             return Self(None);
         }
-        let exe = std::env::current_exe()
-            .unwrap_or_default()
-            .with_file_name(TRAY_EXE);
         if !exe.is_file() {
             log.warn("Tray program is missing", json!({"executable": exe}));
             return Self(None);

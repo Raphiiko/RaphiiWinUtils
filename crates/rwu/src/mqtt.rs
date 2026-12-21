@@ -764,7 +764,7 @@ fn slug(channel: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::{collections::HashMap, net::SocketAddr, sync::Mutex, time::Instant};
 
     use anyhow::{Result, bail};
@@ -780,7 +780,7 @@ mod tests {
         types::{AppChannelRoute, Endpoint, MicSummary, ModeSummary},
     };
 
-    const ROOT: &str = "raphiiwinutils/shirakami";
+    pub(crate) const ROOT: &str = "raphiiwinutils/shirakami";
 
     /// The audio and recovery services, with the modes and channels of the default config.
     struct Fake {
@@ -964,7 +964,7 @@ mod tests {
         }
     }
 
-    fn config(port: u16) -> MqttConfig {
+    pub(crate) fn config(port: u16) -> MqttConfig {
         MqttConfig {
             enabled: true,
             host: "127.0.0.1".into(),
@@ -998,14 +998,14 @@ mod tests {
     }
 
     /// A broker behind a proxy that can cut connections without a goodbye.
-    struct TestBroker {
-        broker: SocketAddr,
+    pub(crate) struct TestBroker {
+        pub(crate) broker: SocketAddr,
         proxy: SocketAddr,
         cut: Arc<Mutex<CancellationToken>>,
     }
 
     impl TestBroker {
-        async fn start() -> Self {
+        pub(crate) async fn start() -> Self {
             let free = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
             let broker = free.local_addr().unwrap();
             drop(free);
@@ -1067,13 +1067,13 @@ mod tests {
     type Messages = Arc<Mutex<Vec<(String, String, bool)>>>;
 
     /// Plays Home Assistant: sees every message and sends commands.
-    struct Observer {
+    pub(crate) struct Observer {
         client: AsyncClient,
         messages: Messages,
     }
 
     impl Observer {
-        async fn connect(broker: &TestBroker, id: &str) -> Self {
+        pub(crate) async fn connect(broker: &TestBroker, id: &str) -> Self {
             let options = MqttOptions::new(id, "127.0.0.1", broker.broker.port());
             let (client, mut event_loop) = AsyncClient::new(options, 100);
             client.subscribe("#", QoS::AtLeastOnce).await.unwrap();
@@ -1100,7 +1100,7 @@ mod tests {
             Self { client, messages }
         }
 
-        async fn send(&self, suffix: &str, payload: &str, retain: bool) {
+        pub(crate) async fn send(&self, suffix: &str, payload: &str, retain: bool) {
             self.send_raw(&format!("{ROOT}/{suffix}"), payload, retain)
                 .await;
         }
@@ -1112,7 +1112,7 @@ mod tests {
                 .unwrap();
         }
 
-        fn payloads(&self, suffix: &str) -> Vec<String> {
+        pub(crate) fn payloads(&self, suffix: &str) -> Vec<String> {
             let messages = self.messages.lock().unwrap();
             messages
                 .iter()
@@ -1126,7 +1126,7 @@ mod tests {
         }
     }
 
-    async fn until(what: &str, condition: impl Fn() -> bool) {
+    pub(crate) async fn until(what: &str, condition: impl Fn() -> bool) {
         let start = Instant::now();
         while !condition() {
             assert!(

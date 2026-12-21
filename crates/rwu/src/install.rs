@@ -155,9 +155,10 @@ pub async fn ensure_source(config: &UpdaterConfig) -> Result<PathBuf> {
 }
 
 /// Gives the toasts their name and icon in Windows.
-fn register_toast_app(_app_name: &str, _install_dir: &Path) -> Result<()> {
-    // TODO: write the icon file into install_dir, then crate::win::toast::register_app(app_name, &icon)
-    Ok(())
+fn register_toast_app(app_name: &str, install_dir: &Path) -> Result<()> {
+    let icon = install_dir.join("icon.png");
+    image::load_from_memory(include_bytes!("../../tray/assets/tray-icon.ico"))?.save(&icon)?;
+    crate::win::toast::register_app(app_name, &icon)
 }
 
 /// Quotes a PowerShell string literal.
