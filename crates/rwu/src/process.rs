@@ -4,7 +4,6 @@ use anyhow::{Context, Result, bail};
 use tokio::process::Command;
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const DETACHED_PROCESS: u32 = 0x0000_0008;
 
 pub struct CommandResult {
     pub code: Option<i32>,
@@ -60,11 +59,12 @@ pub async fn run_ok<S: AsRef<OsStr>>(
     Ok(result)
 }
 
-/// Starts a program that outlives this one, without waiting for it.
+/// Starts a program that outlives this one, without waiting for it. It gets a hidden console, because
+/// PowerShell exits at once without one.
 pub fn launch_detached<S: AsRef<OsStr>>(program: &str, args: &[S]) -> Result<()> {
     std::os::windows::process::CommandExt::creation_flags(
         &mut std::process::Command::new(program),
-        DETACHED_PROCESS,
+        CREATE_NO_WINDOW,
     )
     .args(args)
     .stdin(Stdio::null())
