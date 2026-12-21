@@ -1,0 +1,58 @@
+{
+  "name": "RaphiiWinUtils",
+  "cssVars": {
+    "theme": {
+      "font-sans": "Segoe UI Variable Text"
+    },
+    "light": {
+      "background": "#eaeef8",
+      "foreground": "#1a2236",
+      "muted-foreground": "#57627f",
+      "primary": "#5865c9",
+      "primary-deep": "#3f4bab",
+      "success": "#16a34a",
+      "destructive": "#d32f3c",
+      "border": "#1a22361f",
+      "edge-hi": "#1a22363d",
+      "glass": "#ffffff8c",
+      "glass-hi": "#5865c91a",
+      "card-from": "#ffffffe6",
+      "card-to": "#ffffff99",
+      "card-shine": "#ffffff",
+      "card-shadow": "#33406a1f",
+      "tile": "#ffffff73",
+      "well": "#1a223612",
+      "line": "#1a22361a",
+      "grip": "#ffffff",
+      "badge-foreground": "#ffffff",
+      "popover": "#ffffff",
+      "rail": "#ffffff99",
+      "stage": "#d3daec"
+    },
+    "dark": {
+      "background": "#080d18",
+      "foreground": "#e9edf6",
+      "muted-foreground": "#7d8aa8",
+      "primary": "#8b9cf7",
+      "primary-deep": "#5865c9",
+      "success": "#4ade80",
+      "destructive": "#f87171",
+      "border": "#ffffff14",
+      "edge-hi": "#ffffff24",
+      "glass": "#ffffff06",
+      "glass-hi": "#ffffff0d",
+      "card-from": "#121a2ee6",
+      "card-to": "#0a1020b3",
+      "card-shine": "#ffffff0f",
+      "card-shadow": "#00000059",
+      "tile": "#ffffff04",
+      "well": "#00000052",
+      "line": "#ffffff0a",
+      "grip": "#f4f6ff",
+      "badge-foreground": "#0b1224",
+      "popover": "#141c33",
+      "rail": "#0d1424cc",
+      "stage": "#0a1020aa"
+    }
+  }
+}
