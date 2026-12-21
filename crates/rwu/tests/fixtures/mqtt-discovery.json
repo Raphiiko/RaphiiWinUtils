@@ -1,0 +1,162 @@
+[
+  {
+    "subscribe": "raphiiwinutils/shirakami/audio/mode/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/audio/mic/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/soft/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/start/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/hard/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/hard/resume/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/hard/cancel/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/cancel/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/prepare/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/vr/recovery/progress/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/audio/volume/system/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/audio/volume/browser/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/audio/volume/voice/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/audio/volume/music/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "raphiiwinutils/shirakami/audio/volume/game/set",
+    "qos": 1
+  },
+  {
+    "subscribe": "homeassistant/status",
+    "qos": 1
+  },
+  {
+    "topic": "homeassistant/select/raphiiwinutils_shirakami/audio_mode/config",
+    "payload": "{\"name\":\"Audio mode\",\"unique_id\":\"raphiiwinutils_shirakami_audio_mode\",\"object_id\":\"shirakami_audio_mode\",\"command_topic\":\"raphiiwinutils/shirakami/audio/mode/set\",\"state_topic\":\"raphiiwinutils/shirakami/audio/mode/state\",\"options\":[\"beyond\",\"headset\",\"iems\",\"desk-speakers\",\"tws\",\"steam-link\"],\"retain\":true,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/select/raphiiwinutils_shirakami/audio_mic/config",
+    "payload": "{\"name\":\"Audio mic\",\"unique_id\":\"raphiiwinutils_shirakami_audio_mic\",\"object_id\":\"shirakami_audio_mic\",\"command_topic\":\"raphiiwinutils/shirakami/audio/mic/set\",\"state_topic\":\"raphiiwinutils/shirakami/audio/mic/state\",\"options\":[\"desktop\",\"headset\",\"lav\",\"steam\",\"beyond\"],\"retain\":true,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/button/raphiiwinutils_shirakami/steamvr_soft_recovery/config",
+    "payload": "{\"name\":\"SteamVR soft recovery\",\"unique_id\":\"raphiiwinutils_shirakami_steamvr_soft_recovery\",\"object_id\":\"shirakami_steamvr_soft_recovery\",\"command_topic\":\"raphiiwinutils/shirakami/vr/recovery/soft/set\",\"payload_press\":\"PRESS\",\"retain\":false,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/button/raphiiwinutils_shirakami/start_vrchat/config",
+    "payload": "{\"name\":\"Start VRChat\",\"unique_id\":\"raphiiwinutils_shirakami_start_vrchat\",\"object_id\":\"shirakami_start_vrchat\",\"command_topic\":\"raphiiwinutils/shirakami/vr/recovery/start/set\",\"payload_press\":\"PRESS\",\"retain\":false,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/sensor/raphiiwinutils_shirakami/vr_recovery_status/config",
+    "payload": "{\"name\":\"VR recovery status\",\"unique_id\":\"raphiiwinutils_shirakami_vr_recovery_status\",\"object_id\":\"shirakami_vr_recovery_status\",\"state_topic\":\"raphiiwinutils/shirakami/vr/recovery/status\",\"value_template\":\"{{ value_json.phase }}\",\"json_attributes_topic\":\"raphiiwinutils/shirakami/vr/recovery/status\",\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/button/raphiiwinutils_shirakami/recover_vrchat/config",
+    "payload": "",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/number/raphiiwinutils_shirakami/system_volume/config",
+    "payload": "{\"name\":\"System volume\",\"unique_id\":\"raphiiwinutils_shirakami_system_volume\",\"object_id\":\"shirakami_system_volume\",\"command_topic\":\"raphiiwinutils/shirakami/audio/volume/system/set\",\"state_topic\":\"raphiiwinutils/shirakami/audio/volume/system/state\",\"min\":0,\"max\":100,\"step\":1,\"unit_of_measurement\":\"%\",\"mode\":\"slider\",\"retain\":true,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/number/raphiiwinutils_shirakami/browser_volume/config",
+    "payload": "{\"name\":\"Browser volume\",\"unique_id\":\"raphiiwinutils_shirakami_browser_volume\",\"object_id\":\"shirakami_browser_volume\",\"command_topic\":\"raphiiwinutils/shirakami/audio/volume/browser/set\",\"state_topic\":\"raphiiwinutils/shirakami/audio/volume/browser/state\",\"min\":0,\"max\":100,\"step\":1,\"unit_of_measurement\":\"%\",\"mode\":\"slider\",\"retain\":true,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/number/raphiiwinutils_shirakami/voice_volume/config",
+    "payload": "{\"name\":\"Voice volume\",\"unique_id\":\"raphiiwinutils_shirakami_voice_volume\",\"object_id\":\"shirakami_voice_volume\",\"command_topic\":\"raphiiwinutils/shirakami/audio/volume/voice/set\",\"state_topic\":\"raphiiwinutils/shirakami/audio/volume/voice/state\",\"min\":0,\"max\":100,\"step\":1,\"unit_of_measurement\":\"%\",\"mode\":\"slider\",\"retain\":true,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/number/raphiiwinutils_shirakami/music_volume/config",
+    "payload": "{\"name\":\"Music volume\",\"unique_id\":\"raphiiwinutils_shirakami_music_volume\",\"object_id\":\"shirakami_music_volume\",\"command_topic\":\"raphiiwinutils/shirakami/audio/volume/music/set\",\"state_topic\":\"raphiiwinutils/shirakami/audio/volume/music/state\",\"min\":0,\"max\":100,\"step\":1,\"unit_of_measurement\":\"%\",\"mode\":\"slider\",\"retain\":true,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "homeassistant/number/raphiiwinutils_shirakami/game_volume/config",
+    "payload": "{\"name\":\"Game volume\",\"unique_id\":\"raphiiwinutils_shirakami_game_volume\",\"object_id\":\"shirakami_game_volume\",\"command_topic\":\"raphiiwinutils/shirakami/audio/volume/game/set\",\"state_topic\":\"raphiiwinutils/shirakami/audio/volume/game/state\",\"min\":0,\"max\":100,\"step\":1,\"unit_of_measurement\":\"%\",\"mode\":\"slider\",\"retain\":true,\"qos\":1,\"availability\":{\"topic\":\"raphiiwinutils/shirakami/availability\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\"},\"device\":{\"identifiers\":[\"raphiiwinutils_shirakami\"],\"name\":\"Shirakami\",\"manufacturer\":\"Raphiiko\",\"model\":\"RaphiiWinUtils\"}}",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "raphiiwinutils/shirakami/availability",
+    "payload": "online",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "raphiiwinutils/shirakami/audio/mode/state",
+    "payload": "tws",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "raphiiwinutils/shirakami/audio/mic/state",
+    "payload": "lav",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "raphiiwinutils/shirakami/audio/volume/music/state",
+    "payload": "12",
+    "qos": 1,
+    "retain": true
+  },
+  {
+    "topic": "raphiiwinutils/shirakami/vr/recovery/status",
+    "payload": "{\"phase\":\"idle\",\"updatedAt\":\"\"}",
+    "qos": 1,
+    "retain": true
+  }
+]
