@@ -16,6 +16,7 @@ import {
   selectedMonitor,
   sizes,
 } from "../../state/wallpapers";
+import { CLICKABLE } from "../../components/clickable";
 
 const formatBytes = (bytes: number) =>
   bytes < 1024 * 1024
@@ -37,7 +38,7 @@ function Tab(props: { label: string; selected: boolean; onPress: () => void }) {
       role="tab"
       selected={props.selected}
       onPress={props.onPress}
-      class="group h-8 flex-1 items-center justify-center rounded-[10px] transition-colors hover:bg-(--glass-hi) selected:bg-(--glass-hi) focus-visible:outline-2 focus-visible:outline-primary"
+      class={`group h-8 flex-1 items-center justify-center rounded-[10px] transition-colors hover:bg-(--glass-hi) selected:bg-(--glass-hi) ${CLICKABLE}`}
     >
       <Text class="text-[13px] font-semibold text-muted-foreground group-hover:text-foreground group-selected:text-foreground">
         {props.label}
@@ -55,7 +56,7 @@ function Thumbnail(props: { entry: LibraryFile }) {
         onPress={() => assign(props.entry.file)}
         accessibilityLabel={`Use ${props.entry.file}`}
         accessibilityState={{ pressed: active() }}
-        class={`overflow-hidden rounded-[14px] border-[1.5px] bg-(--stage) transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-primary ${
+        class={`overflow-hidden rounded-[14px] border-[1.5px] bg-(--stage) transition-colors hover:border-primary/40 ${CLICKABLE} ${
           active() ? "border-primary" : "border-border"
         }`}
       >
@@ -74,7 +75,7 @@ function Thumbnail(props: { entry: LibraryFile }) {
       <BaseButton
         onPress={() => removeImage(props.entry.file)}
         accessibilityLabel={`Delete ${props.entry.file}`}
-        class="absolute top-1.5 right-1.5 rounded-lg bg-popover/85 px-2 py-1 hover:bg-popover focus-visible:outline-2 focus-visible:outline-primary"
+        class={`absolute top-1.5 right-1.5 rounded-lg bg-popover/85 px-2 py-1 hover:bg-popover ${CLICKABLE}`}
       >
         <Text class="text-xs font-semibold text-foreground">Delete</Text>
       </BaseButton>
@@ -90,7 +91,7 @@ function PresetRow(props: { name: string }) {
       onPress={() => loadPreset(props.name)}
       accessibilityLabel={props.name}
       accessibilityState={{ pressed: props.name === loadedPreset() }}
-      class="h-10 flex-row items-center justify-between overflow-hidden rounded-[14px] border border-border bg-(--glass) px-[18px] transition-colors hover:border-(--edge-hi) focus-visible:outline-2 focus-visible:outline-primary aria-pressed:border-primary/60"
+      class={`h-10 flex-row items-center justify-between overflow-hidden rounded-[14px] border border-border bg-(--glass) px-[18px] transition-colors hover:border-(--edge-hi) ${CLICKABLE} aria-pressed:border-primary/60`}
     >
       <View class="pointer-events-none absolute inset-0 flex-row opacity-25">
         <Each of={files()}>{(file) => <Image src={api.imageUrl(file())} class="h-full flex-1 object-cover" />}</Each>

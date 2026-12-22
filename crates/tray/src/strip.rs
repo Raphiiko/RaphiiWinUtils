@@ -48,6 +48,7 @@ struct Strip {
     /// The notification area's left edge, top and height in the taskbar.
     anchor: Cell<(i32, i32, i32)>,
     hovered: Cell<Option<usize>>,
+    pressed: Cell<bool>,
     sections: RefCell<Vec<Section>>,
     renderer: RefCell<Option<Renderer>>,
 }
@@ -100,6 +101,7 @@ pub fn start(popup: HWND, sources: Sources) {
             window: Cell::default(),
             anchor: Cell::default(),
             hovered: Cell::default(),
+            pressed: Cell::default(),
             sections: RefCell::default(),
             renderer: RefCell::default(),
         }));
@@ -220,7 +222,7 @@ impl Strip {
             renderer
                 .as_ref()
                 .unwrap()
-                .draw(&state, height, self.hovered.get())
+                .draw(&state, height, self.hovered.get(), self.pressed.get())
         };
         self.sections.borrow_mut().clone_from(&drawn.sections);
         unsafe {
@@ -273,6 +275,13 @@ impl Strip {
 
     fn hover(&self, section: Option<usize>) {
         if self.hovered.replace(section) != section {
+            self.pressed.set(false);
+            self.show();
+        }
+    }
+
+    fn press(&self, pressed: bool) {
+        if self.pressed.replace(pressed) != pressed {
             self.show();
         }
     }
@@ -326,7 +335,9 @@ extern "system" fn strip_proc(
             unsafe { SetTimer(Some(strip.owner), HOVER_TIMER, HOVER_INTERVAL, None) };
             strip.hover(strip.section_at(lparam).map(|(index, _)| index));
         }),
+        WM_LBUTTONDOWN => with_strip(|strip| strip.press(true)),
         WM_LBUTTONUP => with_strip(|strip| {
+            strip.press(false);
             if let Some((_, view)) = strip.section_at(lparam) {
                 post(strip.popup, popup::WM_TOGGLE, view as usize);
             }

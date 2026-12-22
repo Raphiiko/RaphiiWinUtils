@@ -329,7 +329,7 @@ mod tests {
     }
 
     /// Runs the steps of `POPUP_STEPS` on the popup against `POPUP_BASE`:
-    /// `open <view>`, `click <x> <y>`, `drag <x> <y> <x> <y>`,
+    /// `open <view>`, `click <x> <y>`, `press <x> <y>`, `release <x> <y>`, `drag <x> <y> <x> <y>`,
     /// `wheel <x> <y> <notches>`, `wait <ms>`, `hide <ms>` and `shot <file>`,
     /// one per line.
     #[test]
@@ -361,6 +361,11 @@ mod tests {
                     host.send("open", json!({ "view": words[1] })).unwrap();
                 }),
                 "click" => drag((number(1), number(2)), (number(1), number(2))),
+                "press" => {
+                    mouse(WM_MOUSEMOVE, 0, number(1), number(2));
+                    mouse(WM_LBUTTONDOWN, 1, number(1), number(2));
+                }
+                "release" => mouse(WM_LBUTTONUP, 0, number(1), number(2)),
                 "drag" => drag((number(1), number(2)), (number(3), number(4))),
                 "wheel" => unsafe {
                     let mut at = POINT {

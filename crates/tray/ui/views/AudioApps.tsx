@@ -4,6 +4,7 @@ import type { RoutedApp } from "../api";
 import { AppIcon } from "../components/AppIcon";
 import { CARD } from "../components/Card";
 import { Chip } from "../components/Chip";
+import { CLICKABLE } from "../components/clickable";
 import { Icon } from "../components/Icon";
 import { Page } from "../components/Page";
 import { channelOf, describe, homeChannel, isNew, moveApp, newestFirst, refreshApps, routing, selected } from "../state/apps";
@@ -37,7 +38,7 @@ function AppRow(props: { app: RoutedApp }) {
       dragPreview={<AppIcon app={props.app} class="size-[34px] rounded-[9px]" />}
       role="button"
       accessibilityLabel={props.app.name}
-      class={`flex-row items-center gap-2.5 rounded-xl border px-2 py-1.5 data-dragging:opacity-40 focus-visible:outline-2 focus-visible:outline-primary ${
+      class={`flex-row items-center gap-2.5 rounded-xl border px-2 py-1.5 data-dragging:opacity-40 ${CLICKABLE} ${
         selected() === props.app.path ? SELECTED : "border-transparent hover:bg-(--glass-hi)"
       }`}
     >
@@ -73,7 +74,7 @@ function AppChip(props: { app: RoutedApp }) {
           <Text class="text-xs font-semibold text-foreground">{props.app.name}</Text>
         </Tooltip>
       }
-      class={`size-11 items-center justify-center rounded-xl border data-dragging:opacity-40 focus-visible:outline-2 focus-visible:outline-primary ${
+      class={`size-11 items-center justify-center rounded-xl border data-dragging:opacity-40 ${CLICKABLE} ${
         selected() === props.app.path ? SELECTED : "border-transparent"
       }`}
     >
@@ -109,7 +110,7 @@ function Column(props: { channel: string }) {
       class={`gap-1.5 rounded-[18px] border p-3 transition-colors data-drag-over:border-primary/60 data-drag-over:bg-primary/10 ${
         home() ? "w-[368px]" : "flex-1"
       } ${home() ? CARD : "bg-(--tile)"} ${
-        target() ? "cursor-pointer border-dashed border-primary/40 hover:border-primary/60 hover:bg-primary/10" : "border-border"
+        target() ? "cursor-pointer border-dashed border-primary/40 hover:border-primary/60 hover:bg-primary/10 active:bg-primary/20" : "border-border"
       }`}
     >
       <View class="flex-row items-baseline gap-1.5 px-0.5 pb-1.5">
@@ -164,7 +165,7 @@ export function AudioApps() {
         <Button
           onPress={() => view.set("audio")}
           accessibilityLabel="Back to Audio"
-          class="group size-9 items-center justify-center rounded-[10px] border border-border bg-(--glass) hover:border-(--edge-hi) hover:bg-(--glass-hi) focus-visible:outline-2 focus-visible:outline-primary"
+          class={`group size-9 items-center justify-center rounded-[10px] border border-border bg-(--glass) hover:border-(--edge-hi) hover:bg-(--glass-hi) ${CLICKABLE}`}
         >
           <Icon name="left" class="size-4 tint-foreground" />
         </Button>

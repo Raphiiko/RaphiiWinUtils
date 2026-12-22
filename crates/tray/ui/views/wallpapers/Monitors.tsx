@@ -3,6 +3,7 @@ import { Button as BaseButton } from "nsh/base";
 import type { Monitor } from "../../api";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { CLICKABLE } from "../../components/clickable";
 import { CroppedImage } from "../../components/CroppedImage";
 import {
   allMonitors,
@@ -40,7 +41,7 @@ function MonitorBox(props: { monitor: Monitor }) {
       onPress={() => selectMonitor(props.monitor.id)}
       accessibilityLabel={`Monitor ${numberOf(props.monitor)}`}
       accessibilityState={{ pressed: active() }}
-      class={`absolute justify-end overflow-hidden rounded-[10px] border-[1.5px] bg-(--stage) hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary ${
+      class={`absolute justify-end overflow-hidden rounded-[10px] border-[1.5px] bg-(--stage) hover:border-primary/50 ${CLICKABLE} ${
         active() ? "border-primary" : "border-(--edge-hi)"
       }`}
       style={{
@@ -124,7 +125,7 @@ export function Monitors() {
           onPress={() => managing.update((open) => !open)}
           expanded={managing()}
           accessibilityLabel="Manage monitors"
-          class="flex-row items-center gap-1.5 self-start rounded-md focus-visible:outline-2 focus-visible:outline-primary"
+          class={`flex-row items-center gap-1.5 self-start rounded-md ${CLICKABLE}`}
         >
           <Text class="text-xs text-muted-foreground">{`${managing() ? "▾" : "▸"} Manage monitors`}</Text>
         </BaseButton>

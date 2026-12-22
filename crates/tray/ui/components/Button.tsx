@@ -1,5 +1,6 @@
 import { Text, type JSX } from "nsh";
 import { Button as BaseButton } from "nsh/base";
+import { CLICKABLE } from "./clickable";
 
 const VARIANTS = {
   plain: "border-border bg-(--glass) hover:border-(--edge-hi) hover:bg-(--glass-hi)",
@@ -23,7 +24,7 @@ export function Button(props: {
       disabled={props.disabled}
       onPress={props.onPress}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
-      class={`group shrink-0 flex-row items-center justify-center gap-2 border transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${
+      class={`group shrink-0 flex-row items-center justify-center gap-2 border transition-colors ${CLICKABLE} disabled:opacity-50 ${
         VARIANTS[props.variant ?? "plain"]
       } ${props.small ? "h-8 rounded-[10px] px-3" : "h-10 rounded-[14px] px-[18px]"} ${props.class ?? ""}`}
     >

@@ -140,7 +140,7 @@ impl Renderer {
     }
 
     /// Draws `state` for a taskbar `height` pixels high.
-    pub fn draw(&self, state: &State, height: i32, hovered: Option<usize>) -> Strip {
+    pub fn draw(&self, state: &State, height: i32, hovered: Option<usize>, pressed: bool) -> Strip {
         let px = |points: f32| (points * self.scale) as i32;
         let (padding, gap, icon) = (px(10.0), px(6.0), px(20.0));
         let audio_width = self
@@ -225,10 +225,11 @@ impl Renderer {
                     .iter()
                     .map(|section| section.width)
                     .sum();
-                let color = if state.light_theme {
-                    0x1400_0000
-                } else {
-                    0x18ff_ffff
+                let color = match (state.light_theme, pressed) {
+                    (true, false) => 0x1400_0000,
+                    (true, true) => 0x2c00_0000,
+                    (false, false) => 0x18ff_ffff,
+                    (false, true) => 0x38ff_ffff,
                 };
                 let inset = px(4.0);
                 fill_rounded(
@@ -463,7 +464,7 @@ mod tests {
 
     #[test]
     fn draws_every_section_and_nothing_is_click_through() {
-        let strip = Renderer::new(96).draw(&state(false), 48, None);
+        let strip = Renderer::new(96).draw(&state(false), 48, None, false);
         assert_eq!(
             strip
                 .sections
@@ -490,7 +491,7 @@ mod tests {
     #[test]
     fn leaves_out_what_is_unknown_and_marks_the_hovered_section() {
         let renderer = Renderer::new(144);
-        let plain = renderer.draw(&State::default(), 72, None);
+        let plain = renderer.draw(&State::default(), 72, None, false);
         assert_eq!(
             plain.sections,
             [Section {
@@ -499,8 +500,10 @@ mod tests {
             }]
         );
         assert_eq!(pixel(&plain, 5, 36), [0, 0, 0, 1]);
-        let hovered = renderer.draw(&State::default(), 72, Some(0));
+        let hovered = renderer.draw(&State::default(), 72, Some(0), false);
         assert!(pixel(&hovered, 5, 36)[3] > 20);
+        let pressed = renderer.draw(&State::default(), 72, Some(0), true);
+        assert!(pixel(&pressed, 5, 36)[3] > pixel(&hovered, 5, 36)[3]);
     }
 
     #[test]
@@ -525,7 +528,7 @@ mod tests {
         for (theme, light, background) in [("dark", false, 0x00202020), ("light", true, 0x00ededed)]
         {
             for (dpi, height) in [(96, 48), (144, 72)] {
-                let strip = Renderer::new(dpi).draw(&state(light), height, Some(2));
+                let strip = Renderer::new(dpi).draw(&state(light), height, Some(2), false);
                 unsafe {
                     let screen = GetDC(None);
                     let (from, to) = (CreateCompatibleDC(None), CreateCompatibleDC(None));

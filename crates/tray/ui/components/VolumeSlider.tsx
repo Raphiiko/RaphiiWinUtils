@@ -2,6 +2,7 @@ import { signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import type { Channel } from "../api";
 import { setDragging, setVolume } from "../state/audio";
+import { CLICKABLE } from "./clickable";
 
 const INSET = 3;
 const KEYS: Record<string, number> = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 };
@@ -13,7 +14,7 @@ function Step(props: { channel: Channel; sign: string; delta: number }) {
     <Button
       onPress={press}
       accessibilityLabel={`${props.channel.name} volume ${props.delta > 0 ? "up" : "down"}`}
-      class="group h-8 w-9 items-center justify-center rounded-[10px] border border-border bg-(--glass) transition-colors hover:border-(--edge-hi) hover:bg-(--glass-hi) focus-visible:outline-2 focus-visible:outline-primary"
+      class={`group h-8 w-9 items-center justify-center rounded-[10px] border border-border bg-(--glass) transition-colors hover:border-(--edge-hi) hover:bg-(--glass-hi) ${CLICKABLE}`}
     >
       <Text class="text-[17px] text-muted-foreground group-hover:text-foreground">{props.sign}</Text>
     </Button>
@@ -55,7 +56,7 @@ export function VolumeSlider(props: { channel: Channel }) {
         onKeyDown={({ key }) => {
           if (KEYS[key]) setVolume(props.channel.name, volume() + KEYS[key]);
         }}
-        class="min-h-24 w-[46px] flex-1 cursor-pointer overflow-hidden rounded-[14px] border border-border bg-(--well) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        class="min-h-24 w-[46px] flex-1 cursor-pointer overflow-hidden rounded-[14px] border border-border bg-(--well) active:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <View
           class={`pointer-events-none absolute rounded-[10px] ${

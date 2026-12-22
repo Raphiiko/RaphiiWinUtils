@@ -4,6 +4,7 @@ import type { Mic, Mode } from "../api";
 import { AppIcon } from "../components/AppIcon";
 import { Card, CARD, Label } from "../components/Card";
 import { CHIP, Dot } from "../components/Chip";
+import { CLICKABLE } from "../components/clickable";
 import { Icon, type IconName } from "../components/Icon";
 import { Page } from "../components/Page";
 import { VolumeSlider } from "../components/VolumeSlider";
@@ -33,7 +34,7 @@ function DictationToggle() {
         disabled={dictationBusy()}
         onPress={toggleDictationMute}
         accessibilityState={{ pressed: on() }}
-        class={`transition-colors hover:border-(--edge-hi) focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 aria-pressed:border-primary/70 aria-pressed:bg-primary/15 ${CHIP}`}
+        class={`transition-colors hover:border-(--edge-hi) ${CLICKABLE} disabled:opacity-50 aria-pressed:border-primary/70 aria-pressed:bg-primary/15 ${CHIP}`}
       >
         <Dot on={on() && Boolean(dictation()?.connected)} />
         <Text class="text-[13px] text-foreground">
@@ -58,7 +59,7 @@ function ModeButton(props: { mode: Mode }) {
       disabled={switching() !== null}
       onPress={() => switchMode(props.mode)}
       accessibilityState={{ pressed: active() }}
-      class={`group flex-row items-center gap-3 rounded-[14px] border px-3 py-[9px] transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-55 ${
+      class={`group flex-row items-center gap-3 rounded-[14px] border px-3 py-[9px] transition-colors ${CLICKABLE} disabled:opacity-55 ${
         active() ? "border-primary/25 bg-linear-165 from-primary/15 to-primary/5" : "border-transparent hover:bg-(--glass-hi)"
       }`}
     >
@@ -85,7 +86,7 @@ function MicButton(props: { mic: Mic }) {
       disabled={switching() !== null}
       onPress={() => switchMic(props.mic)}
       accessibilityState={{ pressed: props.mic.id === activeMic() }}
-      class="group h-9 flex-1 items-center justify-center rounded-[10px] border border-transparent transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-55 aria-pressed:border-primary/40 aria-pressed:bg-primary/20"
+      class={`group h-9 flex-1 items-center justify-center rounded-[10px] border border-transparent transition-colors ${CLICKABLE} disabled:opacity-55 aria-pressed:border-primary/40 aria-pressed:bg-primary/20`}
     >
       <Text class="text-[13px] font-semibold text-muted-foreground group-hover:text-foreground group-aria-pressed:text-foreground">
         {props.mic.name}
@@ -100,7 +101,7 @@ function AppRoutingLink() {
   return (
     <Button
       onPress={() => view.set("apps")}
-      class={`gap-3.5 px-[22px] py-5 transition-colors hover:border-(--edge-hi) focus-visible:outline-2 focus-visible:outline-primary ${CARD}`}
+      class={`gap-3.5 px-[22px] py-5 transition-colors hover:border-(--edge-hi) ${CLICKABLE} ${CARD}`}
     >
       <Label>App routing</Label>
       <View class="flex-row items-center gap-3">

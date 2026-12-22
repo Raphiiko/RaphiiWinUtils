@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import { Button } from "nsh/base";
 import { view, type View as ViewName } from "../state/nav";
+import { CLICKABLE } from "./clickable";
 import { Icon, type IconName } from "./Icon";
 
 function RailLink(props: { to: ViewName; icon: IconName; label: string; active: boolean }) {
@@ -9,7 +10,7 @@ function RailLink(props: { to: ViewName; icon: IconName; label: string; active: 
       onPress={() => view.set(props.to)}
       selected={props.active}
       accessibilityLabel={props.label}
-      class="group size-12 items-center justify-center rounded-2xl border border-transparent transition-colors hover:bg-(--glass-hi) selected:border-(--edge-hi) selected:bg-(--glass-hi) selected:shadow-[0_0_24px_var(--card-shadow),inset_0_1px_0_var(--card-shine)] focus-visible:outline-2 focus-visible:outline-primary"
+      class={`group size-12 items-center justify-center rounded-2xl border border-transparent transition-colors hover:bg-(--glass-hi) selected:border-(--edge-hi) selected:bg-(--glass-hi) selected:shadow-[0_0_24px_var(--card-shadow),inset_0_1px_0_var(--card-shine)] ${CLICKABLE}`}
     >
       <Icon
         name={props.icon}

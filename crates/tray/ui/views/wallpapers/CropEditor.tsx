@@ -72,7 +72,7 @@ function CropStage(props: { file: string; crop: Crop; size: Size; onChange: (cro
           const distance = modifiers.shift ? 50 : 10;
           if (step) props.onChange(moveCrop(props.crop, step[0] * distance, step[1] * distance, props.size));
         }}
-        class="absolute cursor-grab rounded-[3px] border-2 border-[#f4f6ff] shadow-[0_0_0_1px_#00000080] active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-primary"
+        class="absolute cursor-grab rounded-[3px] border-2 border-[#f4f6ff] shadow-[0_0_0_1px_#00000080] active:cursor-grabbing active:border-primary focus-visible:outline-2 focus-visible:outline-primary"
         style={box()}
       >
         <View class="pointer-events-none absolute inset-y-0 left-1/3 w-1/3 border-x border-white/30" />

@@ -3,6 +3,7 @@ import { Button } from "nsh/base";
 import { api } from "../api";
 import { CARD } from "../components/Card";
 import { Chip, Dot } from "../components/Chip";
+import { CLICKABLE } from "../components/clickable";
 import { Icon, type IconName } from "../components/Icon";
 import { activeModeName, refreshModes } from "../state/audio";
 import { view, type View as ViewName } from "../state/nav";
@@ -16,7 +17,7 @@ function Tile(props: { to: ViewName; icon: IconName; name: string; children: str
   return (
     <Button
       onPress={() => view.set(props.to)}
-      class={`min-h-[152px] w-[272px] justify-between gap-6 px-[22px] py-5 transition hover:-translate-y-0.5 hover:border-primary/35 focus-visible:outline-2 focus-visible:outline-primary ${CARD}`}
+      class={`min-h-[152px] w-[272px] justify-between gap-6 px-[22px] py-5 transition hover:-translate-y-0.5 hover:border-primary/35 ${CLICKABLE} ${CARD}`}
     >
       <Icon name={props.icon} class="size-6 tint-primary" />
       <View class="gap-0.5">
