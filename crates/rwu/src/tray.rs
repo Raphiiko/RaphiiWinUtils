@@ -200,7 +200,9 @@ mod tests {
         };
         assert_eq!(count().await, "2");
         drop(tray);
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert_eq!(count().await, "0");
+        let ended = async { while count().await != "0" {} };
+        tokio::time::timeout(Duration::from_secs(10), ended)
+            .await
+            .expect("both processes end");
     }
 }

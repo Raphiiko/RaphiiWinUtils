@@ -68,7 +68,9 @@ struct Shared {
 }
 
 enum Work {
-    Connected,
+    Connected {
+        subscribe: bool,
+    },
     HomeAssistantStarted,
     /// Publishes what is pending, and the given status, then answers once the broker has it all.
     Flush(Option<VrStatus>, oneshot::Sender<()>),
@@ -198,6 +200,7 @@ impl Shared {
         commands: mpsc::UnboundedSender<Command>,
     ) {
         let status_topic = format!("{}/status", self.config.discovery_prefix);
+        let mut subscribed = false;
         loop {
             match event_loop.poll().await {
                 Ok(Event::Incoming(Packet::ConnAck(ack))) => {
@@ -210,7 +213,11 @@ impl Shared {
                         "Connected to MQTT broker",
                         json!({"host": self.config.host, "port": self.config.port}),
                     );
-                    let _ = self.work.send(Work::Connected);
+                    // A resumed session still has its subscriptions. Subscribing again would make the
+                    // broker replay old audio commands over the current settings.
+                    let subscribe = !(subscribed && ack.session_present);
+                    subscribed = true;
+                    let _ = self.work.send(Work::Connected { subscribe });
                 }
                 Ok(Event::Incoming(Packet::PubAck(_))) => {
                     self.acked.send_modify(|acked| *acked += 1);
@@ -599,7 +606,7 @@ impl Publisher {
                     self.shared.publish_recovery_status(status).await;
                 }
                 Some(work) = work.recv() => match work {
-                    Work::Connected => self.connected().await,
+                    Work::Connected { subscribe } => self.connected(subscribe).await,
                     Work::HomeAssistantStarted => self.announce().await,
                     Work::Flush(status, done) => {
                         self.publish_pending().await;
@@ -617,8 +624,10 @@ impl Publisher {
         }
     }
 
-    async fn connected(&self) {
-        self.shared.subscribe_all().await;
+    async fn connected(&self, subscribe: bool) {
+        if subscribe {
+            self.shared.subscribe_all().await;
+        }
         self.announce().await;
         let status = self.shared.vr.status();
         self.shared.publish_recovery_status(status).await;
@@ -771,7 +780,10 @@ pub(crate) mod tests {
     use async_trait::async_trait;
     use rumqttc::Request;
     use rumqttd::{Broker, Config, ConnectionSettings, RouterConfig, ServerSettings};
-    use tokio::net::{TcpListener, TcpStream};
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::{TcpListener, TcpStream},
+    };
     use tokio_util::sync::CancellationToken;
 
     use super::*;
@@ -1002,6 +1014,8 @@ pub(crate) mod tests {
         pub(crate) broker: SocketAddr,
         proxy: SocketAddr,
         cut: Arc<Mutex<CancellationToken>>,
+        /// Everything that clients sent through the proxy.
+        sent: Arc<Mutex<Vec<u8>>>,
     }
 
     impl TestBroker {
@@ -1043,18 +1057,44 @@ pub(crate) mod tests {
             let proxy = listener.local_addr().unwrap();
             let cut = Arc::new(Mutex::new(CancellationToken::new()));
             let current = cut.clone();
+            let sent = Arc::new(Mutex::new(Vec::new()));
+            let record = sent.clone();
             tokio::spawn(async move {
                 loop {
                     let (mut client, _) = listener.accept().await.unwrap();
                     let cut = current.lock().unwrap().clone();
+                    let record = record.clone();
                     tokio::spawn(async move {
                         let mut server = TcpStream::connect(broker).await.unwrap();
-                        let copy = tokio::io::copy_bidirectional(&mut client, &mut server);
-                        tokio::select! { _ = copy => {}, () = cut.cancelled() => {} }
+                        let (mut from_client, mut to_client) = client.split();
+                        let (mut from_server, mut to_server) = server.split();
+                        let up = async {
+                            let mut buffer = vec![0; 65536];
+                            while let Ok(count @ 1..) = from_client.read(&mut buffer).await {
+                                record.lock().unwrap().extend(&buffer[..count]);
+                                to_server.write_all(&buffer[..count]).await.unwrap();
+                            }
+                        };
+                        let down = tokio::io::copy(&mut from_server, &mut to_client);
+                        tokio::select! { () = up => {}, _ = down => {}, () = cut.cancelled() => {} }
                     });
                 }
             });
-            Self { broker, proxy, cut }
+            Self {
+                broker,
+                proxy,
+                cut,
+                sent,
+            }
+        }
+
+        /// Counts by a topic that appears in no other packet.
+        fn subscriptions(&self) -> usize {
+            let topic = format!("{ROOT}/vr/recovery/progress/set");
+            let sent = self.sent.lock().unwrap();
+            sent.windows(topic.len())
+                .filter(|part| *part == topic.as_bytes())
+                .count()
         }
 
         fn cut_connections(&self) {
@@ -1168,7 +1208,7 @@ pub(crate) mod tests {
             channel_events: fake.channel_events.subscribe(),
             vr_events: fake.vr_events.subscribe(),
         };
-        publisher.connected().await;
+        publisher.connected(true).await;
         event_loop.clean();
         let mut sent: Vec<Value> = event_loop
             .pending
@@ -1413,14 +1453,15 @@ pub(crate) mod tests {
         })
         .await;
 
+        assert_eq!(broker.subscriptions(), 1);
+
         observer.clear();
         broker.cut_connections();
         until("the last will", || {
             observer.payloads("availability") == ["offline"]
         })
         .await;
-        // The session outlives the connection, so the broker keeps this one. (A real broker also
-        // sends the retained mode again; rumqttd does that for new subscriptions only.)
+        // The session outlives the connection, so the broker keeps this one.
         observer.send("audio/mic/set", "lav", false).await;
         until("the command sent while away", || {
             fake.calls() == ["mode tws", "mic lav"]
@@ -1434,6 +1475,8 @@ pub(crate) mod tests {
             observer.payloads("vr/recovery/status").len() == 1
         })
         .await;
+        // A real broker answers a repeated subscription with the retained mode; rumqttd does not.
+        assert_eq!(broker.subscriptions(), 1);
 
         observer.clear();
         observer
