@@ -66,12 +66,16 @@ to the `qwen4-local` folder. Models loaded by other programs, such as LM Studio,
 
 ## Layout
 
-Two Rust programs run on this PC:
+Three Rust programs run on this PC:
 
 - `crates/rwu` is the service, `RaphiiWinUtils.exe`. `src/service.rs` starts and stops every part.
 - `crates/tray` is `RaphiiWinUtilsTray.exe`: the taskbar strip, the tray icon and the popup. The popup
   is written in TSX under `ui/` and runs on [NSH](https://nsh.dev/). The service starts this program
   and restarts it when it crashes. It uses the local control API like any other client.
+- `crates/overlay` is `RaphiiWinUtilsOverlay.exe`: the doorbell card in SteamVR. The service runs it
+  only while SteamVR runs. Its UI is TSX too, drawn by
+  [raphii-nsh](https://github.com/Raphiiko/raphii-nsh) and
+  [raphii-gpui-ce](https://github.com/Raphiiko/raphii-gpui-ce).
 
 `crates/rwu/assets/default-config.json` holds every setting with its default.
 
@@ -216,6 +220,30 @@ Configure it under `panelContext` in `%APPDATA%\RaphiiWinUtils\config.json`:
   adding an application is the whole opt-in.
 - `hotkeys` is keyed `"<appId>.<command>"` and holds a key combination to send to the focused window,
   e.g. `"ctrl+shift+m"`.
+
+## Doorbell in VR
+
+When someone rings or stands at the door, a card with the live camera appears in front of the headset.
+It follows the head smoothly without being attached to it, and stands still while a controller points
+at it. It tilts with the head, so it is upright when you lie down too. Pull the trigger on **Dismiss** to
+close it.
+
+- Home Assistant publishes `ring`, `person` or `hide` to `raphiiwinutils/shirakami/vr/doorbell/set`,
+  not retained and with QoS 0, so an old visit never shows up later. The card also closes by itself
+  after five minutes.
+- The PC opens the camera only while the card is up, from the go2rtc server that keeps it running for
+  the home panels. It opens two streams at once: `quickStream` has a keyframe every second and shows
+  first, `sharpStream` has more detail and takes over within five seconds. The GPU decodes both.
+- The video, the UI and the pointers are drawn into one overlay texture.
+- The `doorbell` section of the config holds the server and the stream names.
+
+Without SteamVR, this saves frames of a whole visit with the real camera:
+
+```powershell
+$env:OVERLAY_PREVIEW_DIR = "$env:TEMP"
+cargo test -p rwu-overlay preview -- --ignored
+```
+
 ## Home Assistant VR Recovery
 
 When MQTT is enabled, the discovered **Shirakami** device exposes two mutually exclusive buttons:
