@@ -16,6 +16,7 @@ pub struct AppConfig {
     pub mqtt: MqttConfig,
     pub clipboard: ClipboardConfig,
     pub dictation_mute: DictationMuteConfig,
+    pub doorbell: DoorbellConfig,
     pub vr_chat_recovery: VrChatRecoveryConfig,
     pub vr_stack_startup: VrStackStartupConfig,
     pub hard_recovery: HardRecoveryConfig,
@@ -159,6 +160,19 @@ pub struct DictationMuteConfig {
 pub struct DiscordConfig {
     pub client_id: String,
     pub client_secret: String,
+}
+
+/// The doorbell card in SteamVR. go2rtc serves both streams of the same camera.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DoorbellConfig {
+    pub enabled: bool,
+    /// `host:port` of the go2rtc API.
+    pub go2rtc_address: String,
+    /// Has frequent keyframes, so it shows first.
+    pub quick_stream: String,
+    /// Has more detail and takes over once it shows.
+    pub sharp_stream: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

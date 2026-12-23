@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     config::UpdaterConfig,
-    install::{self, DEPLOYED_REVISION, SERVICE_EXE, TRAY_EXE, UPDATE_FAILED, git, ps},
+    install::{self, DEPLOYED_REVISION, EXES, SERVICE_EXE, UPDATE_FAILED, git, ps},
     logger::{Logger, local_date, now_iso},
     process::launch_detached,
     types::{Notifier, UpdateChecks},
@@ -333,7 +333,7 @@ $install = {}
 $build = {}
 $revision = {}
 $logPath = {}
-$names = {}, {}
+$names = {}
 $completed = Join-Path $install {}
 $failed = Join-Path $install {}
 $deployed = Join-Path $install {}
@@ -343,8 +343,7 @@ function Start-Installed {{ {start} }}
         ps(&update.build),
         ps(&update.revision),
         ps(log_path),
-        ps(SERVICE_EXE),
-        ps(TRAY_EXE),
+        EXES.map(ps).join(", "),
         ps(UPDATE_COMPLETED),
         ps(UPDATE_FAILED),
         ps(DEPLOYED_REVISION),
@@ -418,6 +417,7 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+    use crate::install::TRAY_EXE;
 
     #[derive(Default)]
     struct Toasts(Mutex<Vec<String>>);
@@ -464,7 +464,7 @@ mod tests {
         run_git(&work, &["init", "-b", "main"]);
         let manifest = "[package]\nname = \"dummy\"\nedition = \"2024\"\n[workspace]\n";
         fs::write(work.join("Cargo.toml"), manifest).unwrap();
-        for exe in [SERVICE_EXE, TRAY_EXE] {
+        for exe in EXES {
             let source = work.join("src/bin").join(exe.replace(".exe", ".rs"));
             fs::write(source, "fn main() {}").unwrap();
         }
@@ -574,8 +574,9 @@ mod tests {
             for (folder, exe) in [("it's installed", &old), ("build", &new)] {
                 let folder = dir.path().join(folder);
                 fs::create_dir(&folder).unwrap();
-                fs::write(folder.join(SERVICE_EXE), exe).unwrap();
-                fs::write(folder.join(TRAY_EXE), exe).unwrap();
+                for name in EXES {
+                    fs::write(folder.join(name), exe).unwrap();
+                }
             }
             let swap = Self { dir, old, new };
             fs::write(swap.installed(DEPLOYED_REVISION), "old-revision").unwrap();
@@ -633,7 +634,7 @@ mod tests {
         fs::write(swap.installed(UPDATE_FAILED), "older").unwrap();
         let log = swap.apply(&swap.fake_start());
         assert!(log.contains("Update handoff complete"), "{log}");
-        for exe in [SERVICE_EXE, TRAY_EXE] {
+        for exe in EXES {
             assert!(fs::read(swap.installed(exe)).unwrap() == swap.new);
         }
         let deployed = read_revision(&swap.installed(DEPLOYED_REVISION));
@@ -650,7 +651,7 @@ mod tests {
         fs::remove_file(swap.dir.path().join("build").join(TRAY_EXE)).unwrap();
         let log = swap.apply(&swap.fake_start());
         assert!(log.contains("Update handoff failed: "), "{log}");
-        for exe in [SERVICE_EXE, TRAY_EXE] {
+        for exe in EXES {
             assert!(fs::read(swap.installed(exe)).unwrap() == swap.old);
         }
         let deployed = read_revision(&swap.installed(DEPLOYED_REVISION));

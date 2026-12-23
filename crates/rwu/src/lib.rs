@@ -4,6 +4,7 @@ pub mod config;
 pub mod control_server;
 pub mod dictation;
 pub mod discord;
+pub mod doorbell;
 pub mod install;
 pub mod instance;
 pub mod logger;

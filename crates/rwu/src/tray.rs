@@ -1,30 +1,17 @@
 //! Keeps the tray program running beside the service.
 
 use std::{
-    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
     time::Duration,
 };
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde_json::json;
-use tokio::{
-    io::{AsyncBufReadExt, BufReader},
-    process::{Child, Command},
-    task::JoinHandle,
-};
-use windows::Win32::{
-    Foundation::HANDLE,
-    System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-        SetInformationJobObject,
-    },
-};
+use tokio::task::JoinHandle;
 
-use crate::{config::ControlConfig, logger::Logger, process::CREATE_NO_WINDOW};
+use crate::{config::ControlConfig, logger::Logger, process::spawn_companion};
 
 const RESTART_DELAY: Duration = Duration::from_secs(1);
 /// The tray exits with this code when the user chose Exit in its menu.
@@ -80,57 +67,14 @@ impl Drop for TraySupervisor {
     }
 }
 
-async fn run(exe: &PathBuf, args: &[String], log: &Logger) -> Result<Option<i32>> {
-    let mut child = Command::new(exe)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
-        .kill_on_drop(true)
-        .spawn()?;
-    let _job =
-        kill_on_close_job(&child).context("Could not tie the tray program to the service")?;
-    let stderr = child
-        .stderr
-        .take()
-        .context("The tray program has no stderr")?;
-    // Its own task, because a program the tray started can hold stderr open after the tray exits.
-    let log = log.clone();
-    tokio::spawn(async move {
-        let mut lines = BufReader::new(stderr).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            log.warn("Tray diagnostic", json!({"message": line.trim()}));
-        }
-    });
+async fn run(exe: &Path, args: &[String], log: &Logger) -> Result<Option<i32>> {
+    let (mut child, _job) = spawn_companion(exe, args, Stdio::null(), "Tray diagnostic", log)?;
     Ok(child.wait().await?.code())
-}
-
-/// Windows ends every process in the job when the returned handle closes, which also happens when
-/// this process dies.
-fn kill_on_close_job(child: &Child) -> Result<OwnedHandle> {
-    let process = child
-        .raw_handle()
-        .context("The tray program already ended")?;
-    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    unsafe {
-        let job = OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0);
-        let handle = HANDLE(job.as_raw_handle());
-        SetInformationJobObject(
-            handle,
-            JobObjectExtendedLimitInformation,
-            (&raw const limits).cast(),
-            size_of_val(&limits) as u32,
-        )?;
-        AssignProcessToJobObject(handle, HANDLE(process))?;
-        Ok(job)
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::{path::Path, sync::Mutex};
+    use std::sync::Mutex;
 
     use super::*;
 

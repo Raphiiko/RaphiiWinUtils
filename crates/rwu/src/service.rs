@@ -4,7 +4,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::Result;
 use serde_json::{Value, json};
-use tokio::task::JoinHandle;
+use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -13,7 +13,8 @@ use crate::{
     config::AppConfig,
     control_server::{self, ControlDeps, ControlServer},
     dictation::DictationMute,
-    install::TRAY_EXE,
+    doorbell::DoorbellOverlay,
+    install::{OVERLAY_EXE, TRAY_EXE},
     instance,
     logger::Logger,
     matrix::SlotRecovery,
@@ -34,10 +35,12 @@ pub struct System {
     pub processes: Arc<dyn ProcessControl>,
     pub notifier: Arc<dyn Notifier>,
     pub tray_exe: PathBuf,
+    pub overlay_exe: PathBuf,
 }
 
 impl System {
     pub fn real(config: &AppConfig, log: &Logger) -> Self {
+        let service_exe = std::env::current_exe().unwrap_or_default();
         Self {
             audio: AudioSystem::new(
                 Duration::from_millis(config.audio.endpoint_resync_ms),
@@ -46,9 +49,8 @@ impl System {
             ),
             processes: Arc::new(Processes),
             notifier: Arc::new(Toaster::new(config.notifications.clone(), log)),
-            tray_exe: std::env::current_exe()
-                .unwrap_or_default()
-                .with_file_name(TRAY_EXE),
+            tray_exe: service_exe.with_file_name(TRAY_EXE),
+            overlay_exe: service_exe.with_file_name(OVERLAY_EXE),
         }
     }
 }
@@ -63,6 +65,7 @@ pub struct Service {
     control: Option<ControlServer>,
     mqtt: MqttSync,
     tray: TraySupervisor,
+    doorbell: DoorbellOverlay,
     clipboard: Option<ClipboardService>,
     dictation: Arc<DictationMute>,
     panel: Option<PanelContextServer>,
@@ -82,6 +85,7 @@ impl Service {
             processes,
             notifier,
             tray_exe,
+            overlay_exe,
         } = system;
         updater::notify_completed(&config.updater, &*notifier, log);
 
@@ -114,11 +118,16 @@ impl Service {
 
         // The journal must be read before MQTT connects, because Home Assistant acts on the
         // first status it gets.
-        let deps = Arc::new(SystemVrDeps::new(&config, data_dir.clone(), processes));
+        let deps = Arc::new(SystemVrDeps::new(
+            &config,
+            data_dir.clone(),
+            processes.clone(),
+        ));
         let vr = VrRecoveryService::new(&config, deps, log);
         vr.start().await;
 
         let dictation = DictationMute::new(config.dictation_mute.clone(), data_dir.clone(), log);
+        let (visits, visitors) = mpsc::unbounded_channel();
         let mqtt = MqttSync::start(
             config.mqtt.clone(),
             data_dir.clone(),
@@ -126,6 +135,15 @@ impl Service {
             modes.events(),
             channels.clone(),
             vr,
+            visits,
+            log,
+        );
+        let doorbell = DoorbellOverlay::start(
+            overlay_exe,
+            config.doorbell,
+            data_dir.join("overlay"),
+            processes,
+            visitors,
             log,
         );
         let control = if config.control.enabled {
@@ -177,6 +195,7 @@ impl Service {
             control,
             mqtt,
             tray,
+            doorbell,
             clipboard,
             dictation,
             panel,
@@ -189,7 +208,13 @@ impl Service {
 
     pub async fn stop(self) {
         self.log.info("Service stopping", Value::Null);
-        drop((self.tray, self.panel, self.clipboard, self.slots));
+        drop((
+            self.tray,
+            self.doorbell,
+            self.panel,
+            self.clipboard,
+            self.slots,
+        ));
         self.dictation.stop().await;
         if let Some(control) = self.control {
             control.stop().await;
@@ -312,6 +337,7 @@ mod tests {
             processes: Arc::new(NoProcesses),
             notifier: Arc::new(NoProcesses),
             tray_exe,
+            overlay_exe: PathBuf::new(),
         };
         let quit = CancellationToken::new();
         let service = Service::start(

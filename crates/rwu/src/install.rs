@@ -18,6 +18,8 @@ use crate::{
 
 pub const SERVICE_EXE: &str = "RaphiiWinUtils.exe";
 pub const TRAY_EXE: &str = "RaphiiWinUtilsTray.exe";
+pub const OVERLAY_EXE: &str = "RaphiiWinUtilsOverlay.exe";
+pub const EXES: [&str; 3] = [SERVICE_EXE, TRAY_EXE, OVERLAY_EXE];
 pub const DEPLOYED_REVISION: &str = ".deployed-revision";
 /// Holds the revision whose swap failed, until an update succeeds.
 pub const UPDATE_FAILED: &str = ".update-failed";
@@ -88,7 +90,7 @@ pub async fn install(config: &AppConfig, log: &Logger) -> Result<()> {
 /// Moves the old executables aside, because Windows still locks the file of a process that was just
 /// stopped against writing and deleting.
 fn replace_executables(release: &Path, install_dir: &Path) -> Result<()> {
-    for exe in [SERVICE_EXE, TRAY_EXE] {
+    for exe in EXES {
         let target = install_dir.join(exe);
         if target.exists() {
             fs::rename(&target, install_dir.join(format!("{exe}.old")))
@@ -99,7 +101,7 @@ fn replace_executables(release: &Path, install_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Builds a checkout and returns the directory that holds both executables.
+/// Builds a checkout and returns the directory that holds the executables.
 pub async fn build(checkout: &Path) -> Result<PathBuf> {
     let var = |name| std::env::var_os(name).map(PathBuf::from);
     let on_path = std::env::var_os("PATH").unwrap_or_default();
@@ -125,7 +127,7 @@ pub async fn build(checkout: &Path) -> Result<PathBuf> {
     )
     .await?;
     let release = target.join("release");
-    for exe in [SERVICE_EXE, TRAY_EXE] {
+    for exe in EXES {
         if !release.join(exe).is_file() {
             bail!("The build did not produce {exe}");
         }
@@ -197,7 +199,7 @@ fn remove(path: &Path) -> io::Result<()> {
 
 fn stop_script(install_dir: &Path) -> String {
     format!(
-        "$exes = {}, {}
+        "$exes = {}
 $node = {}
 $helpers = {}
 $running = @(Get-CimInstance Win32_Process | Where-Object {{
@@ -209,8 +211,7 @@ if ($running) {{
   $running | Stop-Process -Force -ErrorAction SilentlyContinue
   $running | Wait-Process -Timeout 10
 }}",
-        ps(install_dir.join(SERVICE_EXE)),
-        ps(install_dir.join(TRAY_EXE)),
+        EXES.map(|exe| ps(install_dir.join(exe))).join(", "),
         ps(install_dir.join(r"app\src\main.ts")),
         ps(install_dir.join(r"helpers\")),
     )
@@ -406,7 +407,7 @@ Set-Alias Register-ScheduledTask Show-Registration
         }
         let release = dir.path().join("release");
         fs::create_dir(&release).unwrap();
-        for exe in [SERVICE_EXE, TRAY_EXE] {
+        for exe in EXES {
             fs::write(release.join(exe), "new").unwrap();
         }
         replace_executables(&release, &install_dir).unwrap();

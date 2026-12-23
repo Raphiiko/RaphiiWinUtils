@@ -1,0 +1,6 @@
+{
+  "name": "RaphiiWinUtils Overlay",
+  "id": "co.raphii.winutils.overlay",
+  "theme": "theme.json",
+  "capabilities": { "host": ["dismiss"] }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "RaphiiWinUtils Overlay",
+  "cssVars": {
+    "theme": { "font-sans": "Segoe UI Variable Text" },
+    "light": {},
+    "dark": {
+      "background": "#0a1020",
+      "foreground": "#e9edf6",
+      "muted-foreground": "#93a0be",
+      "primary": "#8b9cf7",
+      "primary-deep": "#5865c9",
+      "destructive": "#f87171",
+      "border": "#ffffff1f"
+    }
+  }
+}

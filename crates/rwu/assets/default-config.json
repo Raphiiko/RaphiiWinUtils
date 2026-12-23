@@ -191,6 +191,12 @@
       "clientSecret": ""
     }
   },
+  "doorbell": {
+    "enabled": true,
+    "go2rtcAddress": "192.168.1.222:1984",
+    "quickStream": "bedroom_doorbell",
+    "sharpStream": "doorbell"
+  },
   "vrChatRecovery": {
     "enabled": true,
     "startWatchdogTimeoutMs": 180000,

@@ -1,7 +1,27 @@
-use std::{ffi::OsStr, path::Path, process::Stdio, time::Duration};
+use std::{
+    ffi::OsStr,
+    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    path::Path,
+    process::Stdio,
+    time::Duration,
+};
 
 use anyhow::{Context, Result, bail};
-use tokio::process::Command;
+use serde_json::json;
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    process::{Child, Command},
+};
+use windows::Win32::{
+    Foundation::HANDLE,
+    System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    },
+};
+
+use crate::logger::Logger;
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const IDLE_PRIORITY_CLASS: u32 = 0x40;
@@ -98,6 +118,56 @@ pub fn launch_detached<S: AsRef<OsStr>>(program: &str, args: &[S]) -> Result<()>
     .spawn()
     .with_context(|| format!("Could not start {program}"))?;
     Ok(())
+}
+
+/// Starts a program that runs beside the service and logs its stderr as `diagnostic`. Dropping
+/// the returned handle ends the program and everything it started.
+pub fn spawn_companion(
+    exe: &Path,
+    args: &[String],
+    stdin: Stdio,
+    diagnostic: &'static str,
+    log: &Logger,
+) -> Result<(Child, OwnedHandle)> {
+    let mut child = Command::new(exe)
+        .args(args)
+        .stdin(stdin)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW)
+        .kill_on_drop(true)
+        .spawn()?;
+    let job = kill_on_close_job(&child).context("Could not tie the program to the service")?;
+    let stderr = child.stderr.take().context("The program has no stderr")?;
+    // Its own task, because a program it started can hold stderr open after it exits.
+    let log = log.clone();
+    tokio::spawn(async move {
+        let mut lines = BufReader::new(stderr).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            log.warn(diagnostic, json!({"message": line.trim()}));
+        }
+    });
+    Ok((child, job))
+}
+
+/// Windows ends every process in the job when the returned handle closes, which also happens when
+/// this process dies.
+fn kill_on_close_job(child: &Child) -> Result<OwnedHandle> {
+    let process = child.raw_handle().context("The program already ended")?;
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    unsafe {
+        let job = OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0);
+        let handle = HANDLE(job.as_raw_handle());
+        SetInformationJobObject(
+            handle,
+            JobObjectExtendedLimitInformation,
+            (&raw const limits).cast(),
+            size_of_val(&limits) as u32,
+        )?;
+        AssignProcessToJobObject(handle, HANDLE(process))?;
+        Ok(job)
+    }
 }
 
 #[cfg(test)]

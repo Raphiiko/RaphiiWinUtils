@@ -40,6 +40,10 @@
     "qos": 1
   },
   {
+    "subscribe": "raphiiwinutils/shirakami/vr/doorbell/set",
+    "qos": 1
+  },
+  {
     "subscribe": "raphiiwinutils/shirakami/audio/volume/system/set",
     "qos": 1
   },

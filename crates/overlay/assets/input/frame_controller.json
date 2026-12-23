@@ -1,0 +1,53 @@
+{
+  "action_manifest_version": 1,
+  "controller_type": "frame_controller",
+  "name": "RaphiiWinUtils",
+  "description": "Pull the trigger to click the doorbell card",
+  "category": "steamvr_input",
+  "app_key": "raphii.winutils.overlay",
+  "options": {},
+  "alias_info": {},
+  "interaction_profile": "",
+  "bindings": {
+    "/actions/doorbell": {
+      "sources": [
+        {
+          "path": "/user/hand/right/input/trigger",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/doorbell/in/click"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/trigger",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/doorbell/in/click"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/bumper",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/doorbell/in/click"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/bumper",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/doorbell/in/click"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

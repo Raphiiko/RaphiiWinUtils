@@ -1,0 +1,40 @@
+{
+  "default_bindings": [
+    {
+      "controller_type": "knuckles",
+      "binding_url": "knuckles.json"
+    },
+    {
+      "controller_type": "oculus_touch",
+      "binding_url": "oculus_touch.json"
+    },
+    {
+      "controller_type": "vive_controller",
+      "binding_url": "vive_controller.json"
+    },
+    {
+      "controller_type": "frame_controller",
+      "binding_url": "frame_controller.json"
+    }
+  ],
+  "actions": [
+    {
+      "name": "/actions/doorbell/in/click",
+      "requirement": "mandatory",
+      "type": "boolean"
+    }
+  ],
+  "action_sets": [
+    {
+      "name": "/actions/doorbell",
+      "usage": "leftright"
+    }
+  ],
+  "localization": [
+    {
+      "language_tag": "en_us",
+      "/actions/doorbell": "Doorbell card",
+      "/actions/doorbell/in/click": "Click"
+    }
+  ]
+}

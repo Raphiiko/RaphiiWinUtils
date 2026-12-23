@@ -21,6 +21,7 @@ use tokio::{
 
 use crate::{
     config::MqttConfig,
+    doorbell::Doorbell,
     logger::{Logger, now_iso},
     types::{
         AudioModeEvent, AudioModes, BeforeReboot, ChannelState, ChannelVolumes, SavedAudioState,
@@ -29,6 +30,8 @@ use crate::{
 };
 
 const DEVICE_ID: &str = "raphiiwinutils_shirakami";
+/// Takes `ring`, `person` and `hide`.
+const DOORBELL: &str = "vr/doorbell/set";
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_PACKET_BYTES: usize = 1024 * 1024;
 /// Far more than one connect queues, so publishing does not wait for the network.
@@ -64,6 +67,7 @@ struct Shared {
     /// Publishes handed to the client, to compare with `acked`.
     sent: AtomicU64,
     acked: watch::Sender<u64>,
+    doorbell: mpsc::UnboundedSender<Doorbell>,
     work: mpsc::UnboundedSender<Work>,
 }
 
@@ -85,6 +89,7 @@ struct Command {
 impl MqttSync {
     /// Runs without a broker when MQTT is not configured: the audio state is still saved, because
     /// the tray and the control API read the active mode from it.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         config: MqttConfig,
         data_dir: PathBuf,
@@ -92,13 +97,14 @@ impl MqttSync {
         mode_events: broadcast::Receiver<AudioModeEvent>,
         channels: Arc<dyn ChannelVolumes>,
         vr: Arc<dyn VrRecovery>,
+        doorbell: mpsc::UnboundedSender<Doorbell>,
         log: &Logger,
     ) -> Self {
         let (work, work_rx) = mpsc::unbounded_channel();
         let (command_tx, command_rx) = mpsc::unbounded_channel();
         let channel_events = channels.subscribe();
         let vr_events = vr.subscribe();
-        let (shared, event_loop) = Shared::new(config, modes, channels, vr, log, work);
+        let (shared, event_loop) = Shared::new(config, modes, channels, vr, doorbell, log, work);
 
         let publisher = Publisher {
             shared: shared.clone(),
@@ -148,6 +154,7 @@ impl Shared {
         modes: Arc<dyn AudioModes>,
         channels: Arc<dyn ChannelVolumes>,
         vr: Arc<dyn VrRecovery>,
+        doorbell: mpsc::UnboundedSender<Doorbell>,
         log: &Logger,
         work: mpsc::UnboundedSender<Work>,
     ) -> (Arc<Self>, Option<EventLoop>) {
@@ -162,6 +169,7 @@ impl Shared {
             connected: AtomicBool::new(false),
             sent: AtomicU64::new(0),
             acked: watch::Sender::new(0),
+            doorbell,
             work,
         };
         let config = &shared.config;
@@ -277,13 +285,21 @@ impl Shared {
         };
         let payload = command.payload.trim();
         // Brokers replay retained messages to every new subscriber. An audio command describes a
-        // wanted state, so it may replay; a recovery command is an event and must not.
+        // wanted state, so it may replay; a VR command is an event and must not.
         if suffix.starts_with("vr/") {
             if command.retained {
                 self.log.warn(
-                    "Ignoring retained MQTT VR recovery command",
+                    "Ignoring retained MQTT VR command",
                     json!({"topic": command.topic}),
                 );
+            } else if suffix == DOORBELL {
+                match payload.parse() {
+                    Ok(doorbell) => _ = self.doorbell.send(doorbell),
+                    Err(_) => self.log.warn(
+                        "Ignoring unknown MQTT doorbell command",
+                        json!({"payload": payload}),
+                    ),
+                }
             } else {
                 self.handle_recovery(suffix, payload).await;
             }
@@ -479,6 +495,7 @@ impl Shared {
             "vr/recovery/cancel/set",
             "vr/recovery/prepare/set",
             "vr/recovery/progress/set",
+            DOORBELL,
         ] {
             self.subscribe(self.topic(suffix)).await;
         }
@@ -803,10 +820,13 @@ pub(crate) mod tests {
         mode_events: broadcast::Sender<AudioModeEvent>,
         channel_events: broadcast::Sender<ChannelState>,
         vr_events: broadcast::Sender<VrStatus>,
+        doorbell: mpsc::UnboundedSender<Doorbell>,
+        visits: Mutex<mpsc::UnboundedReceiver<Doorbell>>,
     }
 
     impl Fake {
         fn new() -> Arc<Self> {
+            let (doorbell, visits) = mpsc::unbounded_channel();
             Arc::new(Self {
                 config: AppConfig::default(),
                 calls: Mutex::default(),
@@ -815,6 +835,8 @@ pub(crate) mod tests {
                 mode_events: broadcast::channel(16).0,
                 channel_events: broadcast::channel(16).0,
                 vr_events: broadcast::channel(16).0,
+                doorbell,
+                visits: Mutex::new(visits),
             })
         }
 
@@ -1003,6 +1025,7 @@ pub(crate) mod tests {
             fake.clone(),
             fake.clone(),
             fake.clone(),
+            fake.doorbell.clone(),
             &log,
             work,
         );
@@ -1185,6 +1208,7 @@ pub(crate) mod tests {
             fake.mode_events.subscribe(),
             fake.clone(),
             fake.clone(),
+            fake.doorbell.clone(),
             &Logger::stderr(),
         )
     }
@@ -1309,7 +1333,7 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn replays_retained_audio_commands_but_no_recovery_commands() {
+    async fn replays_retained_audio_commands_but_no_vr_commands() {
         let fake = Fake::new();
         let (shared, _event_loop) = unconnected(&fake);
         for (suffix, payload) in [
@@ -1323,6 +1347,7 @@ pub(crate) mod tests {
                 "vr/recovery/prepare/set",
                 r#"{"operationId":"p","action":"start"}"#,
             ),
+            (DOORBELL, "ring"),
             ("audio/mode/set", "tws"),
             ("audio/mic/set", "lav"),
             ("audio/volume/music/set", "30"),
@@ -1330,6 +1355,21 @@ pub(crate) mod tests {
             shared.handle(command(suffix, payload, true)).await;
         }
         assert_eq!(fake.calls(), ["mode tws", "mic lav", "Music=30"]);
+        assert!(fake.visits.lock().unwrap().try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn passes_doorbell_visits_on() {
+        let fake = Fake::new();
+        let (shared, _event_loop) = unconnected(&fake);
+        for payload in ["ring", "nonsense", "person", " hide "] {
+            shared.handle(command(DOORBELL, payload, false)).await;
+        }
+        let mut visits = fake.visits.lock().unwrap();
+        for expected in [Doorbell::Ring, Doorbell::Person, Doorbell::Hide] {
+            assert_eq!(visits.try_recv(), Ok(expected));
+        }
+        assert!(visits.try_recv().is_err());
     }
 
     #[tokio::test]
@@ -1369,6 +1409,7 @@ pub(crate) mod tests {
             fake.mode_events.subscribe(),
             fake.clone(),
             fake.clone(),
+            fake.doorbell.clone(),
             &Logger::stderr(),
         );
         let mode = fake.apply_mode("tws").await.unwrap();
