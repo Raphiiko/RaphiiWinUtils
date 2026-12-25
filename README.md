@@ -182,7 +182,9 @@ POST http://127.0.0.1:17642/api/wallpaper/apply
 ```
 
 The `POST /update/check` route queues one self-update check. If a check is already running it returns `409` and leaves the running check alone.
-The volume endpoint expects `{ "volumePercent": 0..100 }` and remains localhost-only.
+The volume endpoint expects `{ "volumePercent": 0..100 }`, `{ "muted": true }` or both, and remains
+localhost-only. A volume without `muted` leaves the mute as it is. The popup sends `"muted": false` with
+every volume, so moving a slider unmutes the channel.
 
 ## Desk Panel Context
 

@@ -1,8 +1,9 @@
 import { signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import type { Channel } from "../api";
-import { setDragging, setVolume } from "../state/audio";
+import { setDragging, setVolume, toggleMute } from "../state/audio";
 import { CLICKABLE } from "./clickable";
+import { Icon } from "./Icon";
 
 const INSET = 3;
 const KEYS: Record<string, number> = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 };
@@ -14,14 +15,33 @@ function Step(props: { channel: Channel; sign: string; delta: number }) {
     <Button
       onPress={press}
       accessibilityLabel={`${props.channel.name} volume ${props.delta > 0 ? "up" : "down"}`}
-      class={`group h-8 w-9 items-center justify-center rounded-[10px] border border-border bg-(--glass) transition-colors hover:border-(--edge-hi) hover:bg-(--glass-hi) ${CLICKABLE}`}
+      class={`group h-8 w-8 items-center justify-center rounded-[10px] border border-border bg-(--glass) transition-colors hover:border-(--edge-hi) hover:bg-(--glass-hi) ${CLICKABLE}`}
     >
       <Text class="text-[17px] text-muted-foreground group-hover:text-foreground">{props.sign}</Text>
     </Button>
   );
 }
 
-/** One channel: its level, a track to press or drag anywhere, and 5% steps. */
+function MuteButton(props: { channel: Channel }) {
+  return (
+    <Button
+      onPress={() => toggleMute(props.channel)}
+      accessibilityLabel={`${props.channel.muted ? "Unmute" : "Mute"} ${props.channel.name}`}
+      class={`group h-8 w-[70px] items-center justify-center rounded-[10px] border transition-colors ${CLICKABLE} ${
+        props.channel.muted
+          ? "border-destructive/40 bg-destructive/15 hover:border-destructive/60 hover:bg-destructive/25"
+          : "border-border bg-(--glass) hover:border-(--edge-hi) hover:bg-(--glass-hi)"
+      }`}
+    >
+      <Icon
+        name={props.channel.muted ? "muted" : "sound"}
+        class={`size-[17px] ${props.channel.muted ? "tint-destructive" : "tint-muted-foreground group-hover:tint-foreground"}`}
+      />
+    </Button>
+  );
+}
+
+/** One channel: its level, a track to press or drag anywhere, 5% steps and its mute. */
 export function VolumeSlider(props: { channel: Channel }) {
   const height = signal(0);
   const volume = () => Math.round(props.channel.volumePercent);
@@ -33,7 +53,11 @@ export function VolumeSlider(props: { channel: Channel }) {
   return (
     <View class="flex-1 items-center gap-3 rounded-2xl border border-(--line) bg-(--tile) pt-3.5 pb-3">
       <View class="flex-row items-baseline gap-0.5">
-        <Text class="text-[26px] leading-[26px] font-[250] text-foreground tabular-nums">{volume()}</Text>
+        <Text
+          class={`text-[26px] leading-[26px] font-[250] tabular-nums ${props.channel.muted ? "text-muted-foreground" : "text-foreground"}`}
+        >
+          {volume()}
+        </Text>
         <Text class="text-xs text-muted-foreground">%</Text>
       </View>
       <View
@@ -76,16 +100,14 @@ export function VolumeSlider(props: { channel: Channel }) {
           style={{ bottom: Math.max(5, Math.min(height() - 13, (volume() / 100) * height() - 3)) }}
         />
       </View>
-      <View class="flex-row gap-1.5">
-        <Step channel={props.channel} sign="−" delta={-5} />
-        <Step channel={props.channel} sign="+" delta={5} />
+      <View class="gap-1.5">
+        <View class="flex-row gap-1.5">
+          <Step channel={props.channel} sign="−" delta={-5} />
+          <Step channel={props.channel} sign="+" delta={5} />
+        </View>
+        <MuteButton channel={props.channel} />
       </View>
-      <View class="flex-row">
-        <Text class="text-[13px] font-semibold text-foreground">{props.channel.name}</Text>
-        <If when={props.channel.muted}>
-          <Text class="text-[13px] text-destructive"> · muted</Text>
-        </If>
-      </View>
+      <Text class="text-[13px] font-semibold text-foreground">{props.channel.name}</Text>
     </View>
   );
 }

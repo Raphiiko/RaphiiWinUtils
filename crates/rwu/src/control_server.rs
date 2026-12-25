@@ -25,7 +25,7 @@ use crate::{
     config::ControlConfig,
     logger::Logger,
     types::{
-        AudioModes, ChannelVolumes, DictationControl, QwenPermission, RequestError,
+        AudioModes, ChannelVolumes, DictationControl, LevelChange, QwenPermission, RequestError,
         SavedAudioState, UpdateChecks,
     },
     wallpaper::{DesktopError, WallpaperService, to_number},
@@ -310,8 +310,10 @@ async fn list_volumes(State(deps): Deps) -> Json<Value> {
 }
 
 async fn set_volume(State(deps): Deps, Path(name): Path<String>, Body(body): Body) -> Response {
-    let volume = to_number(&body["volumePercent"]);
-    match apply_volume(&deps, &name, volume).await {
+    let muted = body["muted"].as_bool();
+    let only_mutes = muted.is_some() && body["volumePercent"].is_null();
+    let volume = (!only_mutes).then(|| to_number(&body["volumePercent"]));
+    match apply_level(&deps, &name, volume, muted).await {
         Ok(()) => reply(StatusCode::ACCEPTED, json!({"accepted": true})),
         Err(error) if is_request_error(&error) => reply(
             StatusCode::BAD_REQUEST,
@@ -329,20 +331,32 @@ async fn set_volume(State(deps): Deps, Path(name): Path<String>, Body(body): Bod
     }
 }
 
-async fn apply_volume(deps: &ControlDeps, channel: &str, volume: f64) -> Result<()> {
-    if volume.fract() == 0.0 && (0.0..=100.0).contains(&volume) {
-        return deps.channels.set_volume(channel, volume as u32).await;
+async fn apply_level(
+    deps: &ControlDeps,
+    channel: &str,
+    volume: Option<f64>,
+    muted: Option<bool>,
+) -> Result<()> {
+    let valid = |volume: f64| volume.fract() == 0.0 && (0.0..=100.0).contains(&volume);
+    if let Some(volume) = volume
+        && !valid(volume)
+    {
+        let known = deps
+            .channels
+            .channel_names()
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(channel));
+        return Err(if known {
+            RequestError::InvalidVolume(volume.to_string()).into()
+        } else {
+            RequestError::UnknownChannel(channel.into()).into()
+        });
     }
-    let known = deps
-        .channels
-        .channel_names()
-        .iter()
-        .any(|name| name.eq_ignore_ascii_case(channel));
-    Err(if known {
-        RequestError::InvalidVolume(volume.to_string()).into()
-    } else {
-        RequestError::UnknownChannel(channel.into()).into()
-    })
+    let change = LevelChange {
+        volume_percent: volume.map(|volume| volume as u32),
+        muted,
+    };
+    deps.channels.set_level(channel, change).await
 }
 
 async fn stream_volumes(State(deps): Deps, upgrade: WebSocketUpgrade) -> Response {
@@ -375,7 +389,8 @@ async fn streamed_volume(deps: &ControlDeps, text: String) -> Value {
     #[serde(rename_all = "camelCase")]
     struct Input {
         channel: String,
-        volume_percent: u32,
+        volume_percent: Option<u32>,
+        muted: Option<bool>,
         sequence: u64,
     }
     let input: Input = match serde_json::from_str(&text) {
@@ -384,7 +399,8 @@ async fn streamed_volume(deps: &ControlDeps, text: String) -> Value {
             return json!({"type": "validation", "on": "message", "message": error.to_string()});
         }
     };
-    let Err(error) = apply_volume(deps, &input.channel, input.volume_percent.into()).await else {
+    let volume = input.volume_percent.map(f64::from);
+    let Err(error) = apply_level(deps, &input.channel, volume, input.muted).await else {
         return json!({
             "type": "volume-applied",
             "channel": input.channel,
@@ -692,9 +708,16 @@ mod tests {
         fn default_channel(&self) -> Option<String> {
             None
         }
-        async fn set_volume(&self, channel: &str, volume_percent: u32) -> Result<()> {
+        async fn set_level(&self, channel: &str, change: LevelChange) -> Result<()> {
+            let volume = change.volume_percent.map(|volume| format!("={volume}"));
+            let muted = change.muted.map(|muted| format!(" muted={muted}"));
             match channel {
-                "Music" => self.call(format!("{channel}={volume_percent}")),
+                "Music" => self.call(
+                    [Some(channel.into()), volume, muted]
+                        .into_iter()
+                        .flatten()
+                        .collect(),
+                ),
                 "Game" => bail!("no endpoint"),
                 _ => return Err(RequestError::UnknownChannel(channel.into()).into()),
             }
@@ -959,8 +982,12 @@ mod tests {
             json!({"channels": [{"name": "Music", "volumePercent": 40, "muted": true}]}),
         )
         .await;
-        for volume in [json!(5), json!("6")] {
-            let body = json!({"volumePercent": volume});
+        for body in [
+            json!({"volumePercent": 5}),
+            json!({"volumePercent": "6"}),
+            json!({"muted": true}),
+            json!({"volumePercent": 7, "muted": false}),
+        ] {
             api.post(
                 "/audio/volumes/Music",
                 Some(body),
@@ -969,7 +996,15 @@ mod tests {
             )
             .await;
         }
-        assert_eq!(*api.fake.calls.lock().unwrap(), ["Music=5", "Music=6"]);
+        assert_eq!(
+            *api.fake.calls.lock().unwrap(),
+            [
+                "Music=5",
+                "Music=6",
+                "Music muted=true",
+                "Music=7 muted=false"
+            ]
+        );
         let range = "Audio volume must be an integer from 0 to 100, received:";
         for (channel, body, status, error) in [
             (
@@ -1043,6 +1078,10 @@ mod tests {
             ask(r#"{"channel":"Game","volumePercent":7,"sequence":3}"#).await["error"],
             "Failed to set audio channel volume"
         );
+        assert_eq!(
+            ask(r#"{"channel":"Music","muted":true,"sequence":4}"#).await["type"],
+            "volume-applied"
+        );
         for invalid in [
             "{bad",
             "{}",
@@ -1050,7 +1089,10 @@ mod tests {
         ] {
             assert_eq!(ask(invalid).await["type"], "validation");
         }
-        assert_eq!(*api.fake.calls.lock().unwrap(), ["Music=7"]);
+        assert_eq!(
+            *api.fake.calls.lock().unwrap(),
+            ["Music=7", "Music muted=true"]
+        );
     }
 
     #[tokio::test]

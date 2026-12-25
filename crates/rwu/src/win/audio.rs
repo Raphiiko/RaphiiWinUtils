@@ -475,13 +475,20 @@ fn apply_policies(policies: &[VolumePolicy], log: &Logger) -> Result<()> {
             if let Some(target) = target {
                 unsafe { volume.SetMasterVolumeLevelScalar(target, &GUID::zeroed())? };
             }
+            if let Some(muted) = policy.muted {
+                unsafe { volume.SetMute(muted, &GUID::zeroed())? };
+            }
             // A policy with an id is one step of a volume slider, too frequent to log.
             if policy.endpoint_id.is_none() {
                 log.info(
                     "Audio endpoint volume policy applied",
                     json!({
                         "name": device_name(&device)?,
-                        "mode": match policy.mode { PolicyMode::Cap => "cap", PolicyMode::Set => "set" },
+                        "mode": match policy.mode {
+                            PolicyMode::Cap => "cap",
+                            PolicyMode::Set => "set",
+                            PolicyMode::Keep => "keep",
+                        },
                         "changed": target.is_some_and(|target| (target - previous).abs() > 0.0001),
                         "previousVolumePercent": percent(previous),
                         "targetVolumePercent": policy.volume_percent,
@@ -496,10 +503,15 @@ fn apply_policies(policies: &[VolumePolicy], log: &Logger) -> Result<()> {
     Ok(())
 }
 
-/// The volume to write, or `None` when a cap is already met.
+/// The volume to write, or `None` when it stays as it is.
 fn target_scalar(policy: &VolumePolicy, previous: f32) -> Option<f32> {
     let target = policy.volume_percent.min(100) as f32 / 100.0;
-    (policy.mode == PolicyMode::Set || previous > target + 0.0001).then_some(target)
+    let write = match policy.mode {
+        PolicyMode::Cap => previous > target + 0.0001,
+        PolicyMode::Set => true,
+        PolicyMode::Keep => false,
+    };
+    write.then_some(target)
 }
 
 fn find_render_devices(
@@ -590,6 +602,7 @@ mod tests {
             endpoint_id: None,
             volume_percent,
             mode,
+            muted: None,
         }
     }
 
@@ -615,6 +628,7 @@ mod tests {
         assert_eq!(target_scalar(&policy(PolicyMode::Cap, 50), 0.6), Some(0.5));
         assert_eq!(target_scalar(&policy(PolicyMode::Set, 50), 0.4), Some(0.5));
         assert_eq!(target_scalar(&policy(PolicyMode::Set, 900), 0.4), Some(1.0));
+        assert_eq!(target_scalar(&policy(PolicyMode::Keep, 0), 0.4), None);
     }
 
     #[test]
@@ -715,8 +729,8 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "writes a volume, equal to the current one"]
-    async fn writes_the_volume_an_endpoint_already_has() {
+    #[ignore = "writes a volume and mute, equal to the current ones"]
+    async fn writes_the_level_an_endpoint_already_has() {
         let audio = audio(Default::default());
         let before = first_snapshot(&audio).await;
         let endpoint = before
@@ -735,6 +749,7 @@ mod tests {
                     endpoint_id: id.clone(),
                     volume_percent: endpoint.volume_percent,
                     mode: PolicyMode::Set,
+                    muted: Some(endpoint.muted),
                 }])
                 .await
                 .unwrap();

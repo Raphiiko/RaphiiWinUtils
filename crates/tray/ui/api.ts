@@ -71,10 +71,16 @@ export interface ApplyResult {
 }
 export interface VolumeCommand {
   channel: string;
-  volumePercent: number;
+  volumePercent?: number;
+  muted?: boolean;
   sequence: number;
 }
-export type VolumeReply = VolumeCommand & { type: "volume-applied" | "volume-error"; error?: string };
+export interface VolumeReply {
+  type: "volume-applied" | "volume-error";
+  channel: string;
+  sequence: number;
+  error?: string;
+}
 
 const base = String(host.params.baseUrl);
 

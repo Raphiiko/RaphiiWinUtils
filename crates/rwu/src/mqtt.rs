@@ -24,8 +24,8 @@ use crate::{
     doorbell::Doorbell,
     logger::{Logger, now_iso},
     types::{
-        AudioModeEvent, AudioModes, BeforeReboot, ChannelState, ChannelVolumes, SavedAudioState,
-        VrAction, VrPhase, VrRecovery, VrRequestResult, VrStatus,
+        AudioModeEvent, AudioModes, BeforeReboot, ChannelState, ChannelVolumes, LevelChange,
+        SavedAudioState, VrAction, VrPhase, VrRecovery, VrRequestResult, VrStatus,
     },
 };
 
@@ -359,7 +359,12 @@ impl Shared {
             );
             return;
         };
-        if let Err(error) = self.channels.set_volume(&channel, value as u32).await {
+        // The broker replays the last volume on every restart, which must not unmute a channel.
+        let change = LevelChange {
+            volume_percent: Some(value as u32),
+            muted: None,
+        };
+        if let Err(error) = self.channels.set_level(&channel, change).await {
             self.log.error(
                 "Could not apply MQTT volume",
                 json!({"channel": channel, "value": value, "error": format!("{error:#}")}),
@@ -924,7 +929,9 @@ pub(crate) mod tests {
         fn default_channel(&self) -> Option<String> {
             None
         }
-        async fn set_volume(&self, channel: &str, volume_percent: u32) -> Result<()> {
+        async fn set_level(&self, channel: &str, change: LevelChange) -> Result<()> {
+            assert_eq!(change.muted, None);
+            let volume_percent = change.volume_percent.unwrap();
             self.call(format!("{channel}={volume_percent}"));
             let _ = self
                 .channel_events
@@ -1418,7 +1425,11 @@ pub(crate) mod tests {
         })
         .await;
         fake.apply_mic("lav").await.unwrap();
-        fake.set_volume("Music", 21).await.unwrap();
+        let change = LevelChange {
+            volume_percent: Some(21),
+            muted: None,
+        };
+        fake.set_level("Music", change).await.unwrap();
         // Stopping writes what is still queued.
         sync.stop().await;
         let saved = SavedAudioState::load(dir.path());

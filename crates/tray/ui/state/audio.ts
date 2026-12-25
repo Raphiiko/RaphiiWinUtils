@@ -104,22 +104,36 @@ function connect() {
   };
 }
 
+const show = (name: string, level: Partial<Channel>) =>
+  channels.update((list) => list.map((channel) => (channel.name === name ? { ...channel, ...level } : channel)));
+
+function send(name: string, level: { volumePercent?: number; muted: boolean }) {
+  const command = { ...pending.get(name), ...level, channel: name, sequence: ++sequence };
+  pending.set(name, command);
+  connect();
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(command));
+}
+
 const frames = new Map<string, number>();
 
+/** Sets the volume and unmutes the channel. */
 export function setVolume(name: string, percent: number) {
   const volumePercent = Math.max(0, Math.min(100, Math.round(percent)));
-  channels.update((list) => list.map((channel) => (channel.name === name ? { ...channel, volumePercent } : channel)));
+  show(name, { volumePercent, muted: volumePercent === 0 });
   if (frames.has(name)) return;
   frames.set(
     name,
     requestAnimationFrame(() => {
       frames.delete(name);
       const latest = channels().find((channel) => channel.name === name);
-      if (!latest) return;
-      const command = { channel: name, volumePercent: latest.volumePercent, sequence: ++sequence };
-      pending.set(name, command);
-      connect();
-      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(command));
+      if (latest) send(name, { volumePercent: latest.volumePercent, muted: false });
     }),
   );
+}
+
+export function toggleMute({ name, muted, volumePercent }: Channel) {
+  // The service counts 0% as muted, so only a higher volume unmutes it.
+  if (muted && volumePercent === 0) return setVolume(name, 5);
+  show(name, { muted: !muted });
+  send(name, { muted: !muted });
 }

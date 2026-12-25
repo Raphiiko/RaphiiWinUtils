@@ -189,6 +189,13 @@ fn audio_switches_what_is_pressed() {
 
     popup.app.press("System volume up").unwrap();
     popup.app.wait_for("35").unwrap();
+
+    popup.app.press("Unmute Music").unwrap();
+    popup.app.wait_for("label:Mute Music").unwrap();
+    popup.app.press("Mute Music").unwrap();
+    popup.app.wait_for("label:Unmute Music").unwrap();
+    popup.app.press("Music volume up").unwrap();
+    popup.app.wait_for("label:Mute Music").unwrap();
 }
 
 #[test]

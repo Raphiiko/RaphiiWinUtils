@@ -34,6 +34,8 @@ pub enum PolicyMode {
     /// Lowers the volume to the target, never raises it.
     Cap,
     Set,
+    /// Leaves the volume alone, for a policy that only changes the mute.
+    Keep,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +45,15 @@ pub struct VolumePolicy {
     pub endpoint_id: Option<String>,
     pub volume_percent: u32,
     pub mode: PolicyMode,
+    /// `None` leaves the mute alone.
+    pub muted: Option<bool>,
+}
+
+/// A wanted volume, mute, or both; `None` leaves that part alone.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct LevelChange {
+    pub volume_percent: Option<u32>,
+    pub muted: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -157,7 +168,7 @@ pub trait ChannelVolumes: Send + Sync {
     fn channel_names(&self) -> Vec<String>;
     /// The channel on the Windows default playback device, where unpinned apps play.
     fn default_channel(&self) -> Option<String>;
-    async fn set_volume(&self, channel: &str, volume_percent: u32) -> Result<()>;
+    async fn set_level(&self, channel: &str, change: LevelChange) -> Result<()>;
     async fn list_apps(&self) -> Result<Vec<AppChannelRoute>>;
     async fn set_app_channel(&self, path: &str, channel: &str) -> Result<()>;
     async fn app_icon(&self, path: &str) -> Result<Option<Vec<u8>>>;

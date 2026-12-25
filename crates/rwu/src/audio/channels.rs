@@ -23,8 +23,8 @@ use crate::{
     logger::Logger,
     matrix::{MatrixLink, VbanClient},
     types::{
-        AppChannelRoute, AudioEvent, ChannelState, ChannelVolumes, Endpoint, PolicyMode,
-        RequestError, VolumePolicy, WindowsAudio,
+        AppChannelRoute, AudioEvent, ChannelState, ChannelVolumes, Endpoint, LevelChange,
+        PolicyMode, RequestError, VolumePolicy, WindowsAudio,
     },
 };
 
@@ -111,6 +111,7 @@ impl ChannelVolumeService {
                 .is_none_or(|state| match policy.mode {
                     PolicyMode::Cap => state.endpoint.volume_percent > policy.volume_percent,
                     PolicyMode::Set => state.endpoint.volume_percent != policy.volume_percent,
+                    PolicyMode::Keep => true,
                 })
         };
         policies.into_iter().filter(needs_apply).collect()
@@ -251,17 +252,22 @@ impl ChannelVolumes for ChannelVolumeService {
             .map(|channel| channel.name.clone())
     }
 
-    async fn set_volume(&self, channel: &str, volume_percent: u32) -> Result<()> {
+    async fn set_level(&self, channel: &str, change: LevelChange) -> Result<()> {
         let channel = self.channel(channel)?;
-        if volume_percent > 100 {
-            return Err(RequestError::InvalidVolume(volume_percent.to_string()).into());
-        }
+        let (mode, volume_percent) = match change.volume_percent {
+            Some(percent) if percent > 100 => {
+                return Err(RequestError::InvalidVolume(percent.to_string()).into());
+            }
+            Some(percent) => (PolicyMode::Set, percent),
+            None => (PolicyMode::Keep, 0),
+        };
         self.writer
             .write(VolumePolicy {
                 endpoint_name_contains: channel.endpoint_name_contains.clone(),
                 endpoint_id: self.endpoint_id(channel),
                 volume_percent,
-                mode: PolicyMode::Set,
+                mode,
+                muted: change.muted,
             })
             .await
     }
@@ -346,8 +352,9 @@ fn contains(name: &str, part: &str) -> bool {
     name.to_lowercase().contains(&part.to_lowercase())
 }
 
-/// Writes one endpoint's volume at a time. A slider sends values faster than Windows takes them,
-/// so while a write runs only the newest value waits, and its result answers every waiting caller.
+/// Writes one endpoint's level at a time. A slider sends values faster than Windows takes them,
+/// so while a write runs only the newest volume and mute wait, and their result answers every
+/// waiting caller.
 struct VolumeWriter {
     windows: Arc<dyn WindowsAudio>,
     /// By endpoint name; an entry exists while a task writes that endpoint.
@@ -368,7 +375,10 @@ impl VolumeWriter {
             let mut writes = self.writes.lock().unwrap();
             let idle = !writes.contains_key(&endpoint);
             let write = writes.entry(endpoint.clone()).or_default();
-            write.policy = Some(policy);
+            write.policy = Some(match write.policy.take() {
+                Some(waiting) => supersede(waiting, policy),
+                None => policy,
+            });
             write.waiters.push(done);
             idle
         };
@@ -399,6 +409,17 @@ impl VolumeWriter {
             }
         }
     }
+}
+
+/// `newer`, with the part of `waiting` that it leaves alone.
+fn supersede(waiting: VolumePolicy, newer: VolumePolicy) -> VolumePolicy {
+    let muted = newer.muted.or(waiting.muted);
+    let volume = if newer.mode == PolicyMode::Keep {
+        waiting
+    } else {
+        newer
+    };
+    VolumePolicy { muted, ..volume }
 }
 
 /// The active endpoints, merged from snapshots and single events.
@@ -616,6 +637,13 @@ pub(crate) mod tests {
         (service, windows, matrix)
     }
 
+    fn volume(percent: u32) -> LevelChange {
+        LevelChange {
+            volume_percent: Some(percent),
+            muted: None,
+        }
+    }
+
     fn assert_close(actual: f64, expected: f64) {
         assert!((actual - expected).abs() < 0.000001, "{actual} {expected}");
     }
@@ -702,7 +730,7 @@ pub(crate) mod tests {
         .await;
         let set = |percent| {
             let service = service.clone();
-            tokio::spawn(async move { service.set_volume("Game", percent).await })
+            tokio::spawn(async move { service.set_level("Game", volume(percent)).await })
         };
         let settle = || sleep(Duration::from_millis(1));
 
@@ -725,12 +753,45 @@ pub(crate) mod tests {
         assert_eq!(id.as_deref(), Some("game-id"));
         assert!(service.writer.writes.lock().unwrap().is_empty());
 
-        let error = service.set_volume("Game", 101).await.unwrap_err();
+        let error = service.set_level("Game", volume(101)).await.unwrap_err();
         assert!(error.is::<RequestError>());
         // A write Windows never finishes fails, and the next one starts afresh.
-        assert!(service.set_volume("Game", 40).await.is_err());
+        assert!(service.set_level("Game", volume(40)).await.is_err());
         windows.permits.add_permits(1);
-        service.set_volume("Game", 50).await.unwrap();
+        service.set_level("Game", volume(50)).await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_waiting_volume_and_mute_are_written_together() {
+        let (service, windows, _) = started(FakeWindows {
+            permits: Semaphore::new(0),
+            ..Default::default()
+        })
+        .await;
+        let mute = |muted| LevelChange {
+            muted: Some(muted),
+            ..Default::default()
+        };
+        for change in [mute(false), volume(20), mute(true), volume(30)] {
+            let service = service.clone();
+            tokio::spawn(async move { service.set_level("Game", change).await });
+            sleep(Duration::from_millis(1)).await;
+        }
+        windows.permits.add_permits(2);
+        sleep(Duration::from_millis(1)).await;
+        let batches = windows.batches.lock().unwrap();
+        let written: Vec<_> = batches
+            .iter()
+            .flatten()
+            .map(|policy| (policy.mode, policy.volume_percent, policy.muted))
+            .collect();
+        assert_eq!(
+            written,
+            [
+                (PolicyMode::Keep, 0, Some(false)),
+                (PolicyMode::Set, 30, Some(true))
+            ]
+        );
     }
 
     #[test]
@@ -801,6 +862,7 @@ pub(crate) mod tests {
             endpoint_id: None,
             volume_percent,
             mode,
+            muted: None,
         };
         let needed = service.policies_that_need_apply(vec![
             policy("system audio", 50, PolicyMode::Cap),

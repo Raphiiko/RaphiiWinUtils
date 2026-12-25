@@ -530,6 +530,7 @@ fn volume_policies(
         endpoint_id: None,
         volume_percent,
         mode,
+        muted: None,
     };
     let cap = config.audio_modes.default_channel_volume_cap_percent;
     ensure!(

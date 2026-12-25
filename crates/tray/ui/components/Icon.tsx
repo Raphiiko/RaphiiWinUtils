@@ -10,6 +10,8 @@ const PATHS = {
   vr: '<path d="M2 12a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v2a5 5 0 0 1-5 5h-1l-2-3h-4l-2 3H7a5 5 0 0 1-5-5z"/>',
   buds: '<path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6.5 3-6.5 9"/><path d="M6 8.5C6 14.5 12.5 11.5 12.5 17.5"/>',
   speaker: '<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="6" r="1"/>',
+  sound: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18.5 6.2a8.2 8.2 0 0 1 0 11.6"/>',
+  muted: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
